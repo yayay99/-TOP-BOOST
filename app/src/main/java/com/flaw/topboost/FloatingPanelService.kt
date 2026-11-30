@@ -22,6 +22,10 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import android.os.SystemClock
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.util.concurrent.Executors
 
 class FloatingPanelService : Service() {
     private lateinit var windowManager: WindowManager
@@ -29,12 +33,43 @@ class FloatingPanelService : Service() {
     private var expanded = true
     private var gameForeground = false
     private var lastQueryTime = 0L
+    private var pingValueView: TextView? = null
+    private val pingExecutor = Executors.newSingleThreadExecutor()
     private val handler = Handler(Looper.getMainLooper())
 
     private val monitor = object : Runnable {
         override fun run() {
             updateGameState()
             handler.postDelayed(this, 3000L)
+        }
+    }
+
+    private val pingMonitor = object : Runnable {
+        override fun run() {
+            if (!gameForeground || panel == null) return
+            pingExecutor.execute {
+                val result = measureInternetLatency()
+                handler.post { pingValueView?.text = "PING INTERNET • $result" }
+            }
+            handler.postDelayed(this, 15000L)
+        }
+    }
+
+    private fun measureInternetLatency(): String {
+        return try {
+            val started = SystemClock.elapsedRealtime()
+            Socket().use { socket ->
+                socket.tcpNoDelay = true
+                socket.connect(InetSocketAddress("1.1.1.1", 443), 1500)
+            }
+            val ms = SystemClock.elapsedRealtime() - started
+            when {
+                ms < 50 -> "$ms ms • TARGET"
+                ms < 100 -> "$ms ms • SEDANG"
+                else -> "$ms ms • TINGGI"
+            }
+        } catch (_: Exception) {
+            "N/A"
         }
     }
 
@@ -79,6 +114,12 @@ class FloatingPanelService : Service() {
         panel?.let { currentPanel ->
             if (currentPanel.visibility != desiredVisibility) currentPanel.visibility = desiredVisibility
         }
+        if (gameForeground) {
+            if (!handler.hasCallbacks(pingMonitor)) handler.post(pingMonitor)
+        } else {
+            handler.removeCallbacks(pingMonitor)
+            pingValueView?.text = "PING INTERNET • —"
+        }
     }
 
     private fun showPanel() {
@@ -110,6 +151,14 @@ class FloatingPanelService : Service() {
             }
         }
         body.addView(boost)
+
+        pingValueView = TextView(this).apply {
+            text = "PING INTERNET • menunggu game"
+            setTextColor(Color.rgb(205, 170, 255))
+            textSize = 11f
+            setPadding(6, 6, 6, 4)
+        }
+        body.addView(pingValueView)
 
         val fireTitle = TextView(this).apply {
             text = "FIRE DRAG ASSIST"
@@ -272,6 +321,8 @@ class FloatingPanelService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacks(monitor)
+        handler.removeCallbacks(pingMonitor)
+        pingExecutor.shutdownNow()
         panel?.let { try { windowManager.removeView(it) } catch (_: Exception) { } }
         panel = null
         super.onDestroy()
