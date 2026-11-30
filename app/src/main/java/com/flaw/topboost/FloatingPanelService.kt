@@ -19,6 +19,7 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 
@@ -79,6 +80,7 @@ class FloatingPanelService : Service() {
 
     private fun showPanel() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        val prefs = getSharedPreferences("fire_drag_settings", Context.MODE_PRIVATE)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(14, 12, 14, 12)
@@ -105,6 +107,72 @@ class FloatingPanelService : Service() {
             }
         }
         body.addView(boost)
+
+        val fireTitle = TextView(this).apply {
+            text = "FIRE DRAG ASSIST"
+            setTextColor(Color.rgb(205, 170, 255))
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(4, 12, 4, 2)
+        }
+        body.addView(fireTitle)
+
+        val dragValue = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            textSize = 12f
+        }
+        body.addView(dragValue)
+
+        val dragSlider = SeekBar(this).apply {
+            max = 100
+            progress = prefs.getInt("drag_level", 50).coerceIn(1, 100)
+        }
+        fun updateDragLabel(value: Int) {
+            dragValue.text = "Sensitivitas drag: $value / 100"
+        }
+        updateDragLabel(dragSlider.progress)
+        dragSlider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                val value = progress.coerceAtLeast(1)
+                updateDragLabel(value)
+                if (fromUser) prefs.edit().putInt("drag_level", value).apply()
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+        })
+        body.addView(dragSlider)
+
+        val presets = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            weightSum = 3f
+        }
+        fun presetButton(label: String, value: Int): Button {
+            return Button(this).apply {
+                text = label
+                isAllCaps = false
+                textSize = 10f
+                setPadding(2, 2, 2, 2)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                setOnClickListener {
+                    dragSlider.progress = value
+                    prefs.edit().putInt("drag_level", value).putString("drag_profile", label).apply()
+                    Toast.makeText(this@FloatingPanelService, "Profil $label dipilih", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        presets.addView(presetButton("SMOOTH", 35))
+        presets.addView(presetButton("BALANCED", 60))
+        presets.addView(presetButton("FAST", 85))
+        body.addView(presets)
+
+        val aimGuide = TextView(this).apply {
+            text = "AIM GUIDE  •  Atur sensitivitas dan tarik tombol tembak ke atas secara manual. Ini panduan kontrol, bukan auto-aim atau pengunci target."
+            setTextColor(Color.LTGRAY)
+            textSize = 11f
+            setPadding(4, 8, 4, 10)
+        }
+        body.addView(aimGuide)
+
         val openApp = Button(this).apply {
             text = "BUKA TOP BOOST"
             setOnClickListener {
