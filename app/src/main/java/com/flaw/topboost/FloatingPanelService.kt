@@ -71,6 +71,7 @@ class FloatingPanelService : Service() {
             }
         }
         body.addView(openApp)
+        lateinit var toggle: Button
         val hide = Button(this).apply {
             text = "KECILKAN PANEL"
             setOnClickListener {
@@ -82,7 +83,7 @@ class FloatingPanelService : Service() {
         body.addView(hide)
         root.addView(body)
 
-        val toggle = Button(this).apply {
+        toggle = Button(this).apply {
             text = "KECILKAN PANEL"
             isAllCaps = false
             setOnClickListener {
