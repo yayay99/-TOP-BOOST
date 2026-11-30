@@ -8,6 +8,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.BatteryManager
+import android.os.PowerManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -59,6 +60,7 @@ private fun TopBoostApp(activity: ComponentActivity) {
     var memoryLabel by remember { mutableStateOf("—") }
     var refreshLabel by remember { mutableStateOf("—") }
     var batteryLabel by remember { mutableStateOf("—") }
+    var thermalLabel by remember { mutableStateOf("Memeriksa…") }
     var message by remember { mutableStateOf("Pilih game yang ingin dimainkan.") }
 
     LaunchedEffect(Unit) {
@@ -67,7 +69,8 @@ private fun TopBoostApp(activity: ComponentActivity) {
             memoryLabel = readMemory(activity)
             refreshLabel = readRefreshRate(activity)
             batteryLabel = readBattery(activity)
-            delay(2000)
+            thermalLabel = readThermalStatus(activity)
+            delay(5000)
         }
     }
 
@@ -151,6 +154,43 @@ private fun TopBoostApp(activity: ComponentActivity) {
                     MetricCard("REFRESH RATE", refreshLabel, Icons.Default.Refresh, Modifier.weight(1f))
                     MetricCard("BATERAI", batteryLabel, Icons.Default.Bolt, Modifier.weight(1f))
                 }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MetricCard("KONDISI TERMAL", thermalLabel, Icons.Default.Info, Modifier.weight(1f))
+                    MetricCard("MODE", "Ringan", Icons.Default.Bolt, Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(18.dp))
+                Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(15.dp)) {
+                        Text("PERSIAPAN GAME", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White)
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "TOP BOOST memantau kondisi jaringan, RAM, dan status panas sistem dengan interval ringan. Jika sinyal lemah, pindah ke lokasi dengan penerimaan lebih baik atau gunakan jaringan yang lebih stabil. Jika perangkat panas, istirahatkan sebentar dan turunkan grafis game.",
+                            color = Muted, fontSize = 11.sp, lineHeight = 16.sp
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        OutlinedButton(onClick = {
+                            if (Build.VERSION.SDK_INT >= 29) {
+                                activity.startActivity(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY))
+                            } else {
+                                activity.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
+                            }
+                        }, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, Purple),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
+                            Icon(Icons.Default.NetworkCheck, null, tint = Purple)
+                            Spacer(Modifier.width(6.dp))
+                            Text("PENGATURAN JARINGAN")
+                        }
+                        OutlinedButton(onClick = {
+                            activity.startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS))
+                        }, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, Purple),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
+                            Icon(Icons.Default.Refresh, null, tint = Purple)
+                            Spacer(Modifier.width(6.dp))
+                            Text("PENGATURAN LAYAR")
+                        }
+                    }
+                }
                 Spacer(Modifier.height(18.dp))
                 Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(15.dp)) {
@@ -161,7 +201,7 @@ private fun TopBoostApp(activity: ComponentActivity) {
                         }
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "Refresh rate adalah kemampuan layar, bukan FPS game. FPS aktual game tidak bisa dibaca secara akurat oleh aplikasi biasa tanpa dukungan sistem/izin khusus. TOP BOOST tidak mengubah file Free Fire, mengakali anti-cheat, atau menjanjikan peningkatan FPS palsu.",
+                            "Refresh rate bukan FPS aktual. Status termal adalah indikator panas sistem, bukan suhu CPU langsung. TOP BOOST tidak dapat memperkuat sinyal operator atau memaksa FPS melewati batas HP/game. Aplikasi ini tidak membunuh proses lain secara paksa dan tidak mengubah file Free Fire atau anti-cheat.",
                             color = Muted, fontSize = 11.sp, lineHeight = 16.sp
                         )
                         Spacer(Modifier.height(10.dp))
@@ -191,11 +231,34 @@ private fun readNetwork(context: Context): String {
     val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     val network = cm.activeNetwork ?: return "Offline"
     val caps = cm.getNetworkCapabilities(network) ?: return "Tidak diketahui"
-    return when {
+    val type = when {
         caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
         caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Data seluler"
         caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
         else -> "Terhubung"
+    }
+    val dbm = caps.signalStrength
+    val strength = when {
+        dbm == Int.MIN_VALUE || dbm > 0 -> "sinyal N/A"
+        dbm >= -70 -> "sinyal kuat"
+        dbm >= -85 -> "sinyal sedang"
+        else -> "sinyal lemah"
+    }
+    return "$type • $strength"
+}
+
+private fun readThermalStatus(context: Context): String {
+    if (Build.VERSION.SDK_INT < 29) return "Tidak tersedia"
+    val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+    return when (power.currentThermalStatus) {
+        PowerManager.THERMAL_STATUS_NONE -> "Normal"
+        PowerManager.THERMAL_STATUS_LIGHT -> "Hangat"
+        PowerManager.THERMAL_STATUS_MODERATE -> "Panas"
+        PowerManager.THERMAL_STATUS_SEVERE -> "Sangat panas"
+        PowerManager.THERMAL_STATUS_CRITICAL,
+        PowerManager.THERMAL_STATUS_EMERGENCY,
+        PowerManager.THERMAL_STATUS_SHUTDOWN -> "Kritis"
+        else -> "Tidak diketahui"
     }
 }
 
