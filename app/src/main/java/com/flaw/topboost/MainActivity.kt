@@ -120,6 +120,21 @@ private fun TopBoostApp(activity: ComponentActivity) {
                         Text(message, color = Muted, fontSize = 11.sp)
                     }
                 }
+                Spacer(Modifier.height(14.dp))
+                OutlinedButton(onClick = {
+                    if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(activity)) {
+                        activity.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + activity.packageName)))
+                        message = "Izinkan tampil di atas aplikasi lain, lalu tekan tombol ini lagi."
+                    } else {
+                        activity.startService(Intent(activity, FloatingPanelService::class.java))
+                        message = "Panel mengambang TOP BOOST diaktifkan."
+                    }
+                }, modifier = Modifier.fillMaxWidth().height(50.dp), border = BorderStroke(1.dp, Purple),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White), shape = RoundedCornerShape(14.dp)) {
+                    Icon(Icons.Default.Bolt, null, tint = Purple)
+                    Spacer(Modifier.width(8.dp))
+                    Text("AKTIFKAN JENDELA MENGAMBANG", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
                 Spacer(Modifier.height(20.dp))
                 Text("STATUS PERANGKAT • LIVE", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
