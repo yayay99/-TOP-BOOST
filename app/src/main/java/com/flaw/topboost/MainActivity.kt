@@ -1,15 +1,31 @@
 package com.flaw.topboost
 
+import android.app.ActivityManager
+import android.content.Context
+import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.Uri
+import android.os.BatteryManager
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
+import android.view.Display
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Gamepad
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.NetworkCheck
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -18,25 +34,42 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import java.util.Locale
 
 private val Ink = Color(0xFF09080D)
 private val Panel = Color(0xFF17131F)
 private val Purple = Color(0xFF9B5CFF)
 private val Muted = Color(0xFFAAA3B7)
+private const val FF_PACKAGE = "com.dts.freefireth"
+private const val MAX_PACKAGE = "com.dts.freefiremax"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { TopBoostApp() }
+        setContent { TopBoostApp(this) }
     }
 }
 
 @Composable
-fun TopBoostApp() {
+private fun TopBoostApp(activity: ComponentActivity) {
     var selected by remember { mutableStateOf("Free Fire") }
-    var overlay by remember { mutableStateOf(false) }
-    var battery by remember { mutableStateOf(true) }
-    var network by remember { mutableStateOf(true) }
+    var networkLabel by remember { mutableStateOf("Memeriksa…") }
+    var memoryLabel by remember { mutableStateOf("—") }
+    var refreshLabel by remember { mutableStateOf("—") }
+    var batteryLabel by remember { mutableStateOf("—") }
+    var message by remember { mutableStateOf("Pilih game yang ingin dimainkan.") }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            networkLabel = readNetwork(activity)
+            memoryLabel = readMemory(activity)
+            refreshLabel = readRefreshRate(activity)
+            batteryLabel = readBattery(activity)
+            delay(2000)
+        }
+    }
+
     MaterialTheme(colorScheme = darkColorScheme(
         background = Ink, surface = Panel, primary = Purple,
         onBackground = Color.White, onSurface = Color.White
@@ -45,11 +78,11 @@ fun TopBoostApp() {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("TOP BOOST", fontSize = 26.sp, fontWeight = FontWeight.Black, color = Color.White)
-                        Text("FLAW FPS-ST  •  GAMING OPTIMIZER", fontSize = 10.sp, color = Purple, fontWeight = FontWeight.Bold)
+                        Text("TOP BOOST", fontSize = 27.sp, fontWeight = FontWeight.Black, color = Color.White)
+                        Text("FLAW FPS-ST  •  GAMING TOOLKIT", fontSize = 10.sp, color = Purple, fontWeight = FontWeight.Bold)
                     }
                     Surface(color = Panel, shape = RoundedCornerShape(14.dp)) {
-                        Icon(Icons.Default.Bolt, null, tint = Purple, modifier = Modifier.padding(12.dp).size(26.dp))
+                        Icon(Icons.Default.Bolt, null, tint = Purple, modifier = Modifier.padding(12.dp).size(28.dp))
                     }
                 }
                 Spacer(Modifier.height(26.dp))
@@ -62,35 +95,118 @@ fun TopBoostApp() {
                 Spacer(Modifier.height(20.dp))
                 Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(20.dp)) {
-                        Text("GAME MODE", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("GAME LAUNCHER", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(8.dp))
-                        Text("Siap untuk bermain?", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        Text("Pilih game lalu aktifkan pengaturan pendukung.", color = Muted, fontSize = 12.sp)
+                        Text("Siap bertanding?", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        Text("Buka game resmi yang sudah terpasang di perangkat.", color = Muted, fontSize = 12.sp)
                         Spacer(Modifier.height(16.dp))
-                        Button(onClick = { /* launch intent added in next implementation stage */ }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Purple), shape = RoundedCornerShape(14.dp)) {
-                            Icon(Icons.Default.SportsEsports, null)
+                        Button(onClick = {
+                            val pkg = if (selected == "Free Fire") FF_PACKAGE else MAX_PACKAGE
+                            val intent = activity.packageManager.getLaunchIntentForPackage(pkg)
+                            if (intent != null) {
+                                message = "Membuka $selected…"
+                                activity.startActivity(intent)
+                            } else {
+                                message = "$selected belum terpasang atau tidak tersedia di perangkat."
+                            }
+                        }, modifier = Modifier.fillMaxWidth().height(52.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Purple),
+                            shape = RoundedCornerShape(14.dp)) {
+                            Icon(Icons.Default.Gamepad, null)
                             Spacer(Modifier.width(8.dp))
-                            Text("OPTIMALKAN & MULAI", fontWeight = FontWeight.Bold)
+                            Text("BUKA $selected", fontWeight = FontWeight.Bold)
                         }
+                        Spacer(Modifier.height(10.dp))
+                        Text(message, color = Muted, fontSize = 11.sp)
                     }
                 }
                 Spacer(Modifier.height(20.dp))
-                Text("OPTIMASI PERANGKAT", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("STATUS PERANGKAT • LIVE", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
-                SettingRow("Mode hemat proses latar", "Panduan menutup aplikasi yang tidak diperlukan", battery) { battery = it }
-                SettingRow("Pantau koneksi jaringan", "Menampilkan status koneksi perangkat", network) { network = it }
-                SettingRow("FPS monitor", "Pengukuran FPS game memerlukan izin dan dukungan perangkat", overlay) { overlay = it }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MetricCard("JARINGAN", networkLabel, Icons.Default.NetworkCheck, Modifier.weight(1f))
+                    MetricCard("RAM TERSEDIA", memoryLabel, Icons.Default.Memory, Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MetricCard("REFRESH RATE", refreshLabel, Icons.Default.Refresh, Modifier.weight(1f))
+                    MetricCard("BATERAI", batteryLabel, Icons.Default.Bolt, Modifier.weight(1f))
+                }
                 Spacer(Modifier.height(18.dp))
                 Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Info, null, tint = Purple)
-                        Spacer(Modifier.width(10.dp))
-                        Text("TOP BOOST tidak mengubah file game atau menjanjikan FPS di luar kemampuan perangkat. Fitur lanjutan akan ditambahkan bertahap.", color = Muted, fontSize = 11.sp)
+                    Column(Modifier.padding(15.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Info, null, tint = Purple)
+                            Spacer(Modifier.width(8.dp))
+                            Text("CATATAN PENTING", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Refresh rate adalah kemampuan layar, bukan FPS game. FPS aktual game tidak bisa dibaca secara akurat oleh aplikasi biasa tanpa dukungan sistem/izin khusus. TOP BOOST tidak mengubah file Free Fire, mengakali anti-cheat, atau menjanjikan peningkatan FPS palsu.",
+                            color = Muted, fontSize = 11.sp, lineHeight = 16.sp
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        OutlinedButton(onClick = {
+                            activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:" + activity.packageName)))
+                        }, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, Purple),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
+                            Text("PENGATURAN APLIKASI TOP BOOST")
+                        }
                     }
                 }
-                Spacer(Modifier.height(24.dp))
-                Text("TOP BOOST  •  VERSION 1.0.0", color = Muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+                Spacer(Modifier.height(22.dp))
+                Text("TOP BOOST  •  VERSION 1.0.1", color = Muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+                Spacer(Modifier.height(8.dp))
             }
+        }
+    }
+}
+
+private fun readNetwork(context: Context): String {
+    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    val network = cm.activeNetwork ?: return "Offline"
+    val caps = cm.getNetworkCapabilities(network) ?: return "Tidak diketahui"
+    return when {
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Data seluler"
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+        else -> "Terhubung"
+    }
+}
+
+private fun readMemory(context: Context): String {
+    val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+    val info = ActivityManager.MemoryInfo()
+    manager.getMemoryInfo(info)
+    return String.format(Locale.US, "%.1f GB", info.availMem / 1024.0 / 1024.0 / 1024.0)
+}
+
+private fun readRefreshRate(context: Context): String {
+    val display: Display? = if (Build.VERSION.SDK_INT >= 30) {
+        context.display
+    } else {
+        @Suppress("DEPRECATION")
+        (context.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay
+    }
+    val hz = display?.refreshRate ?: 0f
+    return if (hz > 0f) String.format(Locale.US, "%.0f Hz", hz) else "N/A"
+}
+
+private fun readBattery(context: Context): String {
+    val manager = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+    val level = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+    return if (level in 0..100) "$level%" else "N/A"
+}
+
+@Composable
+private fun MetricCard(title: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier) {
+    Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = modifier) {
+        Column(Modifier.padding(14.dp)) {
+            Icon(icon, null, tint = Purple, modifier = Modifier.size(19.dp))
+            Spacer(Modifier.height(10.dp))
+            Text(value, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text(title, color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -99,20 +215,7 @@ fun TopBoostApp() {
 private fun GameChoice(label: String, active: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     OutlinedButton(onClick = onClick, modifier = modifier.height(54.dp), shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.outlinedButtonColors(containerColor = if (active) Purple.copy(alpha = .18f) else Panel, contentColor = Color.White),
-        border = androidx.compose.foundation.BorderStroke(1.dp, if (active) Purple else Color(0xFF393241))) {
-        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
-private fun SettingRow(title: String, subtitle: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
-    Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                Text(subtitle, color = Muted, fontSize = 10.sp)
-            }
-            Switch(checked = checked, onCheckedChange = onChecked, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Purple))
-        }
+        border = BorderStroke(1.dp, if (active) Purple else Color(0xFF393241))) {
+        Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 }
