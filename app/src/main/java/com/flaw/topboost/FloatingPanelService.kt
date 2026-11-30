@@ -7,6 +7,8 @@ import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.os.Handler
@@ -33,6 +35,12 @@ class FloatingPanelService : Service() {
     private var expanded = true
     private var boostEnabled = false
     private var gameForeground = false
+    private var crosshairView: CrosshairOverlayView? = null
+    private var crosshairEnabled = false
+    private var crosshairStyle = 0
+    private var crosshairColorIndex = 0
+    private var crosshairSize = 28f
+    private val crosshairColors = intArrayOf(Color.WHITE, Color.CYAN, Color.RED, Color.YELLOW)
     private var lastQueryTime = 0L
     private var pingValueView: TextView? = null
     private val pingExecutor = Executors.newSingleThreadExecutor()
@@ -55,6 +63,69 @@ class FloatingPanelService : Service() {
             }
             handler.postDelayed(this, 15000L)
         }
+    }
+
+    private inner class CrosshairOverlayView(context: Context) : View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 3.5f
+            strokeCap = Paint.Cap.ROUND
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val cx = width / 2f
+            val cy = height / 2f
+            val radius = crosshairSize
+            paint.color = crosshairColors[crosshairColorIndex]
+            when (crosshairStyle) {
+                0 -> {
+                    canvas.drawLine(cx - radius, cy, cx - 7f, cy, paint)
+                    canvas.drawLine(cx + 7f, cy, cx + radius, cy, paint)
+                    canvas.drawLine(cx, cy - radius, cx, cy - 7f, paint)
+                    canvas.drawLine(cx, cy + 7f, cx, cy + radius, paint)
+                }
+                1 -> {
+                    paint.style = Paint.Style.FILL
+                    canvas.drawCircle(cx, cy, 4f, paint)
+                    paint.style = Paint.Style.STROKE
+                }
+                else -> {
+                    canvas.drawCircle(cx, cy, radius * 0.65f, paint)
+                    canvas.drawLine(cx - radius, cy, cx - radius * 0.72f, cy, paint)
+                    canvas.drawLine(cx + radius * 0.72f, cy, cx + radius, cy, paint)
+                    canvas.drawLine(cx, cy - radius, cx, cy - radius * 0.72f, paint)
+                    canvas.drawLine(cx, cy + radius * 0.72f, cx, cy + radius, paint)
+                }
+            }
+        }
+    }
+
+    private fun showCrosshair() {
+        if (crosshairView != null || !gameForeground || !Settings.canDrawOverlays(this)) return
+        val view = CrosshairOverlayView(this)
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.TOP or Gravity.START }
+        try {
+            windowManager.addView(view, params)
+            crosshairView = view
+        } catch (_: Exception) {
+            crosshairEnabled = false
+            Toast.makeText(this, "Crosshair tidak dapat ditampilkan.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun hideCrosshair() {
+        crosshairView?.let { try { windowManager.removeView(it) } catch (_: Exception) { } }
+        crosshairView = null
     }
 
     private fun measureInternetLatency(): String {
@@ -117,9 +188,11 @@ class FloatingPanelService : Service() {
             if (currentPanel.visibility != desiredVisibility) currentPanel.visibility = desiredVisibility
         }
         if (gameForeground) {
+            if (crosshairEnabled) showCrosshair()
             if (!boostEnabled && !handler.hasCallbacks(pingMonitor)) handler.post(pingMonitor)
             if (boostEnabled) pingValueView?.text = "OPTIMASI GAME • AKTIF"
         } else {
+            hideCrosshair()
             handler.removeCallbacks(pingMonitor)
             pingValueView?.text = "PING INTERNET • —"
             if (boostEnabled) {
@@ -180,6 +253,77 @@ class FloatingPanelService : Service() {
             setPadding(6, 6, 6, 4)
         }
         body.addView(pingValueView)
+
+        val crosshairTitle = TextView(this).apply {
+            text = "CROSSHAIR"
+            setTextColor(Color.rgb(205, 170, 255))
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(4, 12, 4, 3)
+        }
+        body.addView(crosshairTitle)
+
+        val crosshairToggle = Button(this).apply {
+            text = "🎯 CROSSHAIR: OFF"
+            isAllCaps = false
+            setOnClickListener {
+                crosshairEnabled = !crosshairEnabled
+                if (crosshairEnabled && gameForeground) showCrosshair() else hideCrosshair()
+                text = if (crosshairEnabled) "🎯 CROSSHAIR: ON" else "🎯 CROSSHAIR: OFF"
+            }
+        }
+        body.addView(crosshairToggle)
+
+        val crosshairOptions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            weightSum = 2f
+        }
+        fun crosshairOption(label: String, action: () -> Unit): Button {
+            return Button(this).apply {
+                text = label
+                isAllCaps = false
+                textSize = 10f
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                setOnClickListener(action)
+            }
+        }
+        crosshairOptions.addView(crosshairOption("BENTUK") {
+            crosshairStyle = (crosshairStyle + 1) % 3
+            crosshairView?.invalidate()
+            Toast.makeText(this, when (crosshairStyle) {
+                0 -> "Bentuk: plus"
+                1 -> "Bentuk: titik"
+                else -> "Bentuk: lingkaran"
+            }, Toast.LENGTH_SHORT).show()
+        })
+        crosshairOptions.addView(crosshairOption("WARNA") {
+            crosshairColorIndex = (crosshairColorIndex + 1) % crosshairColors.size
+            crosshairView?.invalidate()
+        })
+        body.addView(crosshairOptions)
+
+        val crosshairSizeLabel = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            textSize = 11f
+        }
+        val crosshairSizeSlider = SeekBar(this).apply {
+            max = 60
+            progress = 20
+        }
+        fun updateCrosshairSize(value: Int) {
+            crosshairSize = value.coerceAtLeast(8).toFloat()
+            crosshairSizeLabel.text = "Ukuran crosshair: ${crosshairSize.toInt()}"
+            crosshairView?.invalidate()
+        }
+        updateCrosshairSize(crosshairSizeSlider.progress + 8)
+        crosshairSizeSlider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) =
+                updateCrosshairSize(progress + 8)
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+        })
+        body.addView(crosshairSizeLabel)
+        body.addView(crosshairSizeSlider)
 
         val fireTitle = TextView(this).apply {
             text = "FIRE DRAG ASSIST"
@@ -343,6 +487,7 @@ class FloatingPanelService : Service() {
     override fun onDestroy() {
         handler.removeCallbacks(monitor)
         handler.removeCallbacks(pingMonitor)
+        hideCrosshair()
         pingExecutor.shutdownNow()
         panel?.let { try { windowManager.removeView(it) } catch (_: Exception) { } }
         panel = null
