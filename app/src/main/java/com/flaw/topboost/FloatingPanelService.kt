@@ -32,7 +32,7 @@ import java.util.concurrent.Executors
 class FloatingPanelService : Service() {
     private lateinit var windowManager: WindowManager
     private var panel: LinearLayout? = null
-    private var expanded = true
+    private var expanded = false
     private var boostEnabled = false
     private var gameForeground = false
     private var crosshairView: CrosshairOverlayView? = null
@@ -208,29 +208,32 @@ class FloatingPanelService : Service() {
         val prefs = getSharedPreferences("fire_drag_settings", Context.MODE_PRIVATE)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(14, 12, 14, 12)
+            setPadding(6, 5, 6, 5)
             setBackgroundColor(Color.rgb(29, 20, 43))
             visibility = View.GONE
         }
         val header = TextView(this).apply {
-            text = "TOP BOOST  •  FLAW FPS-ST"
+            text = "TOP BOOST"
             setTextColor(Color.WHITE)
-            textSize = 14f
+            textSize = 11f
             typeface = Typeface.DEFAULT_BOLD
-            setPadding(6, 6, 6, 12)
+            setPadding(3, 3, 3, 5)
         }
         root.addView(header)
 
-        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
         val boost = Button(this).apply {
             text = "⚡ BOOST"
             isAllCaps = false
+            textSize = 11f
+            minHeight = 36
+            setPadding(8, 2, 8, 2)
             setOnClickListener {
                 boostEnabled = !boostEnabled
                 if (boostEnabled) {
                     // Stop periodic external latency probes while the game is active.
                     handler.removeCallbacks(pingMonitor)
-                    pingValueView?.text = "NETWORK MONITOR • MODE HEMAT"
+                    pingValueView?.text = "OPTIMASI GAME • AKTIF"
                     text = "✓ BOOST AKTIF"
                     Toast.makeText(this@FloatingPanelService,
                         "Optimasi game aktif: aktivitas TOP BOOST yang tidak diperlukan dihentikan saat bermain agar panel tidak menambah beban. Performa game tetap bergantung pada perangkat dan sistem Android.",
@@ -244,7 +247,7 @@ class FloatingPanelService : Service() {
             }
         }
         boost.tag = "top_boost_button"
-        body.addView(boost)
+        root.addView(boost)
 
         pingValueView = TextView(this).apply {
             text = "PING INTERNET • menunggu game"
@@ -405,30 +408,30 @@ class FloatingPanelService : Service() {
         }
         body.addView(stop)
         val toggle = Button(this).apply {
-            text = "KECILKAN PANEL"
+            text = "＋"
             isAllCaps = false
-            minHeight = 32
-            minWidth = 42
-            textSize = 10f
+            minHeight = 30
+            minWidth = 34
+            textSize = 12f
             setPadding(4, 2, 4, 2)
             setOnClickListener {
                 expanded = !expanded
                 body.visibility = if (expanded) View.VISIBLE else View.GONE
                 if (expanded) {
-                    root.setPadding(14, 12, 14, 12)
-                    header.text = "TOP BOOST  •  FLAW FPS-ST"
-                    header.textSize = 14f
-                    header.setPadding(6, 6, 6, 12)
-                    text = "KECILKAN PANEL"
+                    root.setPadding(10, 8, 10, 8)
+                    header.text = "TOP BOOST"
+                    header.textSize = 13f
+                    header.setPadding(4, 4, 4, 8)
+                    text = "−"
                     minWidth = 0
                     minHeight = 0
                     textSize = 12f
                     setPadding(12, 8, 12, 8)
                 } else {
-                    root.setPadding(4, 3, 4, 3)
-                    header.text = "TB"
-                    header.textSize = 10f
-                    header.setPadding(2, 2, 2, 2)
+                    root.setPadding(6, 5, 6, 5)
+                    header.text = "TOP BOOST"
+                    header.textSize = 11f
+                    header.setPadding(3, 3, 3, 5)
                     text = "＋"
                     minWidth = 34
                     minHeight = 30
