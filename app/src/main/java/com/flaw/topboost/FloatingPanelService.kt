@@ -8,6 +8,7 @@ import android.graphics.Typeface
 import android.os.Build
 import android.os.IBinder
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
@@ -79,7 +80,24 @@ class FloatingPanelService : Service() {
             true
         }
         panel = root
-        windowManager.addView(root, params(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT))
+        val layout = params(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT)
+        var downX = 0f
+        var downY = 0f
+        var startX = 0
+        var startY = 0
+        head.setOnTouchListener { _, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> { downX = event.rawX; downY = event.rawY; startX = layout.x; startY = layout.y; true }
+                MotionEvent.ACTION_MOVE -> {
+                    layout.x = (startX + downX - event.rawX).toInt()
+                    layout.y = (startY + event.rawY - downY).toInt()
+                    try { windowManager.updateViewLayout(root, layout) } catch (_: Exception) {}
+                    true
+                }
+                else -> false
+            }
+        }
+        windowManager.addView(root, layout)
     }
 
     private fun toggle() {
