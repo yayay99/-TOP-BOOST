@@ -114,6 +114,11 @@ class FloatingPanelService : Service() {
             }
         }
         body.addView(openApp)
+        val stop = Button(this).apply {
+            text = "MATIKAN PANEL"
+            setOnClickListener { stopSelf() }
+        }
+        body.addView(stop)
         val toggle = Button(this).apply {
             text = "KECILKAN PANEL"
             isAllCaps = false
