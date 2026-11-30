@@ -68,11 +68,9 @@ class FloatingPanelService : Service() {
         val event = UsageEvents.Event()
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
-            if (event.packageName == "com.dts.freefireth" || event.packageName == "com.dts.freefiremax") {
-                when (event.eventType) {
-                    UsageEvents.Event.ACTIVITY_RESUMED -> gameForeground = true
-                    UsageEvents.Event.ACTIVITY_PAUSED -> gameForeground = false
-                }
+            if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED) {
+                gameForeground = event.packageName == "com.dts.freefireth" ||
+                    event.packageName == "com.dts.freefiremax"
             }
         }
         lastQueryTime = now
