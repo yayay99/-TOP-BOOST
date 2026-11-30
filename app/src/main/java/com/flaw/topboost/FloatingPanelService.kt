@@ -125,8 +125,8 @@ class FloatingPanelService : Service() {
                 text = if (expanded) "KECILKAN PANEL" else "BUKA PANEL"
             }
         }
-        body.addView(toggle)
         root.addView(body)
+        root.addView(toggle)
 
         val layout = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
