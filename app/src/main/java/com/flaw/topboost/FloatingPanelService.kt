@@ -193,10 +193,34 @@ class FloatingPanelService : Service() {
         val toggle = Button(this).apply {
             text = "KECILKAN PANEL"
             isAllCaps = false
+            minHeight = 32
+            minWidth = 42
+            textSize = 10f
+            setPadding(4, 2, 4, 2)
             setOnClickListener {
                 expanded = !expanded
                 body.visibility = if (expanded) View.VISIBLE else View.GONE
-                text = if (expanded) "KECILKAN PANEL" else "BUKA PANEL"
+                if (expanded) {
+                    root.setPadding(14, 12, 14, 12)
+                    header.text = "TOP BOOST  •  FLAW FPS-ST"
+                    header.textSize = 14f
+                    header.setPadding(6, 6, 6, 12)
+                    text = "KECILKAN PANEL"
+                    minWidth = 0
+                    minHeight = 0
+                    textSize = 12f
+                    setPadding(12, 8, 12, 8)
+                } else {
+                    root.setPadding(4, 3, 4, 3)
+                    header.text = "TB"
+                    header.textSize = 10f
+                    header.setPadding(2, 2, 2, 2)
+                    text = "＋"
+                    minWidth = 34
+                    minHeight = 30
+                    textSize = 12f
+                    setPadding(2, 0, 2, 0)
+                }
             }
         }
         root.addView(body)
