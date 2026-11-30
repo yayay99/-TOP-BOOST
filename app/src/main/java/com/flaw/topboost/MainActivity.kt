@@ -1,6 +1,7 @@
 package com.flaw.topboost
 
 import android.app.ActivityManager
+import android.app.AppOpsManager
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
@@ -122,18 +123,21 @@ private fun TopBoostApp(activity: ComponentActivity) {
                 }
                 Spacer(Modifier.height(14.dp))
                 OutlinedButton(onClick = {
-                    if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(activity)) {
+                    if (!Settings.canDrawOverlays(activity)) {
                         activity.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + activity.packageName)))
-                        message = "Izinkan tampil di atas aplikasi lain, lalu tekan tombol ini lagi."
+                        message = "Izinkan TOP BOOST tampil di atas aplikasi lain, lalu tekan tombol ini lagi."
+                    } else if (!hasUsageAccess(activity)) {
+                        activity.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                        message = "Aktifkan akses penggunaan untuk TOP BOOST, lalu kembali dan tekan tombol ini lagi."
                     } else {
                         activity.startService(Intent(activity, FloatingPanelService::class.java))
-                        message = "Panel mengambang TOP BOOST diaktifkan."
+                        message = "Panel siap muncul saat Free Fire dibuka dan tersembunyi saat game ditutup."
                     }
                 }, modifier = Modifier.fillMaxWidth().height(50.dp), border = BorderStroke(1.dp, Purple),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White), shape = RoundedCornerShape(14.dp)) {
                     Icon(Icons.Default.Bolt, null, tint = Purple)
                     Spacer(Modifier.width(8.dp))
-                    Text("AKTIFKAN JENDELA MENGAMBANG", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("AKTIFKAN PANEL OTOMATIS", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
                 Spacer(Modifier.height(20.dp))
                 Text("STATUS PERANGKAT • LIVE", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -176,6 +180,11 @@ private fun TopBoostApp(activity: ComponentActivity) {
             }
         }
     }
+}
+
+private fun hasUsageAccess(context: Context): Boolean {
+    val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+    return appOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), context.packageName) == AppOpsManager.MODE_ALLOWED
 }
 
 private fun readNetwork(context: Context): String {
