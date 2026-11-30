@@ -34,7 +34,7 @@ class FloatingPanelService : Service() {
     private val monitor = object : Runnable {
         override fun run() {
             updateGameState()
-            handler.postDelayed(this, 900L)
+            handler.postDelayed(this, 3000L)
         }
     }
 
@@ -75,7 +75,10 @@ class FloatingPanelService : Service() {
             }
         }
         lastQueryTime = now
-        panel?.visibility = if (gameForeground) View.VISIBLE else View.GONE
+        val desiredVisibility = if (gameForeground) View.VISIBLE else View.GONE
+        panel?.let { currentPanel ->
+            if (currentPanel.visibility != desiredVisibility) currentPanel.visibility = desiredVisibility
+        }
     }
 
     private fun showPanel() {
