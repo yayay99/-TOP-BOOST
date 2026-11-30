@@ -1,12 +1,17 @@
 package com.flaw.topboost
 
+import android.app.AppOpsManager
 import android.app.Service
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
-import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
@@ -20,18 +25,58 @@ import android.widget.Toast
 class FloatingPanelService : Service() {
     private lateinit var windowManager: WindowManager
     private var panel: LinearLayout? = null
-    private var controls: LinearLayout? = null
     private var expanded = true
+    private var gameForeground = false
+    private var lastQueryTime = 0L
+    private val handler = Handler(Looper.getMainLooper())
+
+    private val monitor = object : Runnable {
+        override fun run() {
+            updateGameState()
+            handler.postDelayed(this, 900L)
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
+        if (!Settings.canDrawOverlays(this) || !hasUsageAccess()) {
+            Toast.makeText(this, "Izinkan overlay dan akses penggunaan aplikasi untuk TOP BOOST.", Toast.LENGTH_LONG).show()
             stopSelf()
             return START_NOT_STICKY
         }
         if (panel == null) showPanel()
+        if (lastQueryTime == 0L) lastQueryTime = System.currentTimeMillis() - 15_000L
+        handler.removeCallbacks(monitor)
+        handler.post(monitor)
         return START_NOT_STICKY
+    }
+
+    private fun hasUsageAccess(): Boolean {
+        val appOps = getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+        return appOps.checkOpNoThrow(
+            AppOpsManager.OPSTR_GET_USAGE_STATS,
+            android.os.Process.myUid(),
+            packageName
+        ) == AppOpsManager.MODE_ALLOWED
+    }
+
+    private fun updateGameState() {
+        val now = System.currentTimeMillis()
+        val usage = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+        val events = usage.queryEvents(lastQueryTime, now)
+        val event = UsageEvents.Event()
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+            if (event.packageName == "com.dts.freefireth" || event.packageName == "com.dts.freefiremax") {
+                when (event.eventType) {
+                    UsageEvents.Event.ACTIVITY_RESUMED -> gameForeground = true
+                    UsageEvents.Event.ACTIVITY_PAUSED -> gameForeground = false
+                }
+            }
+        }
+        lastQueryTime = now
+        panel?.visibility = if (gameForeground) View.VISIBLE else View.GONE
     }
 
     private fun showPanel() {
@@ -40,6 +85,7 @@ class FloatingPanelService : Service() {
             orientation = LinearLayout.VERTICAL
             setPadding(14, 12, 14, 12)
             setBackgroundColor(Color.rgb(29, 20, 43))
+            visibility = View.GONE
         }
         val header = TextView(this).apply {
             text = "TOP BOOST  •  FLAW FPS-ST"
@@ -51,7 +97,6 @@ class FloatingPanelService : Service() {
         root.addView(header)
 
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        controls = body
         val boost = Button(this).apply {
             text = "⚡ BOOST"
             isAllCaps = false
@@ -71,19 +116,7 @@ class FloatingPanelService : Service() {
             }
         }
         body.addView(openApp)
-        lateinit var toggle: Button
-        val hide = Button(this).apply {
-            text = "KECILKAN PANEL"
-            setOnClickListener {
-                expanded = false
-                body.visibility = View.GONE
-                toggle.text = "BUKA PANEL"
-            }
-        }
-        body.addView(hide)
-        root.addView(body)
-
-        toggle = Button(this).apply {
+        val toggle = Button(this).apply {
             text = "KECILKAN PANEL"
             isAllCaps = false
             setOnClickListener {
@@ -92,16 +125,13 @@ class FloatingPanelService : Service() {
                 text = if (expanded) "KECILKAN PANEL" else "BUKA PANEL"
             }
         }
-        root.addView(toggle)
+        body.addView(toggle)
+        root.addView(body)
 
-        val type = if (Build.VERSION.SDK_INT >= 26)
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        else
-            @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
         val layout = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
-            type,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
@@ -143,6 +173,7 @@ class FloatingPanelService : Service() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(monitor)
         panel?.let { try { windowManager.removeView(it) } catch (_: Exception) { } }
         panel = null
         super.onDestroy()
