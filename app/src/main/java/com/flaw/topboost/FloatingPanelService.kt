@@ -118,7 +118,7 @@ class FloatingPanelService : Service() {
         }
         if (gameForeground) {
             if (!boostEnabled && !handler.hasCallbacks(pingMonitor)) handler.post(pingMonitor)
-            if (boostEnabled) pingValueView?.text = "NETWORK MONITOR • MODE HEMAT"
+            if (boostEnabled) pingValueView?.text = "OPTIMASI GAME • AKTIF"
         } else {
             handler.removeCallbacks(pingMonitor)
             pingValueView?.text = "PING INTERNET • —"
@@ -160,13 +160,13 @@ class FloatingPanelService : Service() {
                     pingValueView?.text = "NETWORK MONITOR • MODE HEMAT"
                     text = "✓ BOOST AKTIF"
                     Toast.makeText(this@FloatingPanelService,
-                        "Mode hemat aktif: pemantauan dan aktivitas panel dikurangi. Kinerja game tetap bergantung pada perangkat dan jaringan.",
+                        "Optimasi game aktif: aktivitas TOP BOOST yang tidak diperlukan dihentikan saat bermain agar panel tidak menambah beban. Performa game tetap bergantung pada perangkat dan sistem Android.",
                         Toast.LENGTH_LONG).show()
                 } else {
                     text = "⚡ BOOST"
                     if (gameForeground) handler.post(pingMonitor)
                     Toast.makeText(this@FloatingPanelService,
-                        "Mode pemantauan normal aktif.", Toast.LENGTH_SHORT).show()
+                        "Mode optimasi game dinonaktifkan.", Toast.LENGTH_SHORT).show()
                 }
             }
         }
