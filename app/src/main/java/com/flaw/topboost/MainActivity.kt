@@ -36,7 +36,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.net.InetSocketAddress
+import java.net.Socket
+import android.os.SystemClock
 import java.util.Locale
 
 private val Ink = Color(0xFF09080D)
@@ -61,6 +66,7 @@ private fun TopBoostApp(activity: ComponentActivity) {
     var refreshLabel by remember { mutableStateOf("—") }
     var batteryLabel by remember { mutableStateOf("—") }
     var thermalLabel by remember { mutableStateOf("Memeriksa…") }
+    var pingLabel by remember { mutableStateOf("Memeriksa…") }
     var message by remember { mutableStateOf("Pilih game yang ingin dimainkan.") }
 
     LaunchedEffect(Unit) {
@@ -70,7 +76,8 @@ private fun TopBoostApp(activity: ComponentActivity) {
             refreshLabel = readRefreshRate(activity)
             batteryLabel = readBattery(activity)
             thermalLabel = readThermalStatus(activity)
-            delay(5000)
+            pingLabel = withContext(Dispatchers.IO) { measureInternetLatency() }
+            delay(10000)
         }
     }
 
@@ -147,17 +154,22 @@ private fun TopBoostApp(activity: ComponentActivity) {
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     MetricCard("JARINGAN", networkLabel, Icons.Default.NetworkCheck, Modifier.weight(1f))
-                    MetricCard("RAM TERSEDIA", memoryLabel, Icons.Default.Memory, Modifier.weight(1f))
+                    MetricCard("PING INTERNET", pingLabel, Icons.Default.NetworkCheck, Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MetricCard("REFRESH RATE", refreshLabel, Icons.Default.Refresh, Modifier.weight(1f))
+                    MetricCard("RAM TERSEDIA", memoryLabel, Icons.Default.Memory, Modifier.weight(1f))
                     MetricCard("BATERAI", batteryLabel, Icons.Default.Bolt, Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MetricCard("REFRESH RATE", refreshLabel, Icons.Default.Refresh, Modifier.weight(1f))
                     MetricCard("KONDISI TERMAL", thermalLabel, Icons.Default.Info, Modifier.weight(1f))
-                    MetricCard("MODE", "Ringan", Icons.Default.Bolt, Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MetricCard("MODE PANEL", "Hemat beban", Icons.Default.Bolt, Modifier.weight(1f))
+                    MetricCard("TARGET PING", "<50 ms", Icons.Default.NetworkCheck, Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(18.dp))
                 Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
@@ -165,7 +177,7 @@ private fun TopBoostApp(activity: ComponentActivity) {
                         Text("PERSIAPAN GAME", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White)
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "TOP BOOST memantau kondisi jaringan, RAM, dan status panas sistem dengan interval ringan. Jika sinyal lemah, pindah ke lokasi dengan penerimaan lebih baik atau gunakan jaringan yang lebih stabil. Jika perangkat panas, istirahatkan sebentar dan turunkan grafis game.",
+                            "Ping di sini mengukur waktu koneksi ke server uji internet Cloudflare, bukan server Free Fire. Target hijau <50 ms. Hasil dipengaruhi operator, Wi-Fi, rute, dan server tujuan. Jika sinyal lemah, coba lokasi atau jaringan lain. Jika perangkat panas, istirahatkan sebentar dan turunkan grafis game.",
                             color = Muted, fontSize = 11.sp, lineHeight = 16.sp
                         )
                         Spacer(Modifier.height(10.dp))
@@ -215,10 +227,28 @@ private fun TopBoostApp(activity: ComponentActivity) {
                     }
                 }
                 Spacer(Modifier.height(22.dp))
-                Text("TOP BOOST  •  VERSION 1.0.2", color = Muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+                Text("TOP BOOST  •  VERSION 1.0.3", color = Muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
                 Spacer(Modifier.height(8.dp))
             }
         }
+    }
+}
+
+private fun measureInternetLatency(): String {
+    return try {
+        val started = SystemClock.elapsedRealtime()
+        Socket().use { socket ->
+            socket.tcpNoDelay = true
+            socket.connect(InetSocketAddress("1.1.1.1", 443), 1800)
+        }
+        val ms = SystemClock.elapsedRealtime() - started
+        when {
+            ms < 50 -> "$ms ms • TARGET"
+            ms < 100 -> "$ms ms • SEDANG"
+            else -> "$ms ms • TINGGI"
+        }
+    } catch (_: Exception) {
+        "N/A"
     }
 }
 
