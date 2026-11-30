@@ -31,6 +31,7 @@ class FloatingPanelService : Service() {
     private lateinit var windowManager: WindowManager
     private var panel: LinearLayout? = null
     private var expanded = true
+    private var boostEnabled = false
     private var gameForeground = false
     private var lastQueryTime = 0L
     private var pingValueView: TextView? = null
@@ -40,7 +41,8 @@ class FloatingPanelService : Service() {
     private val monitor = object : Runnable {
         override fun run() {
             updateGameState()
-            handler.postDelayed(this, 3000L)
+            // Poll less often while gaming to reduce TOP BOOST's own CPU wakeups.
+            handler.postDelayed(this, if (boostEnabled) 6000L else 4000L)
         }
     }
 
@@ -115,10 +117,16 @@ class FloatingPanelService : Service() {
             if (currentPanel.visibility != desiredVisibility) currentPanel.visibility = desiredVisibility
         }
         if (gameForeground) {
-            if (!handler.hasCallbacks(pingMonitor)) handler.post(pingMonitor)
+            if (!boostEnabled && !handler.hasCallbacks(pingMonitor)) handler.post(pingMonitor)
+            if (boostEnabled) pingValueView?.text = "NETWORK MONITOR • MODE HEMAT"
         } else {
             handler.removeCallbacks(pingMonitor)
             pingValueView?.text = "PING INTERNET • —"
+            if (boostEnabled) {
+                boostEnabled = false
+                // Restore the button label when the game closes.
+                (panel?.findViewWithTag<Button>("top_boost_button"))?.text = "⚡ BOOST"
+            }
         }
     }
 
@@ -145,11 +153,24 @@ class FloatingPanelService : Service() {
             text = "⚡ BOOST"
             isAllCaps = false
             setOnClickListener {
-                Toast.makeText(this@FloatingPanelService,
-                    "Panel aktif. Android membatasi optimasi aplikasi lain tanpa akses sistem.",
-                    Toast.LENGTH_LONG).show()
+                boostEnabled = !boostEnabled
+                if (boostEnabled) {
+                    // Stop periodic external latency probes while the game is active.
+                    handler.removeCallbacks(pingMonitor)
+                    pingValueView?.text = "NETWORK MONITOR • MODE HEMAT"
+                    text = "✓ BOOST AKTIF"
+                    Toast.makeText(this@FloatingPanelService,
+                        "Mode hemat aktif: pemantauan dan aktivitas panel dikurangi. Kinerja game tetap bergantung pada perangkat dan jaringan.",
+                        Toast.LENGTH_LONG).show()
+                } else {
+                    text = "⚡ BOOST"
+                    if (gameForeground) handler.post(pingMonitor)
+                    Toast.makeText(this@FloatingPanelService,
+                        "Mode pemantauan normal aktif.", Toast.LENGTH_SHORT).show()
+                }
             }
         }
+        boost.tag = "top_boost_button"
         body.addView(boost)
 
         pingValueView = TextView(this).apply {
