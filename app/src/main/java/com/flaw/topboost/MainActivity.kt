@@ -175,7 +175,7 @@ private fun TopBoostApp(activity: ComponentActivity) {
                     }
                 }
                 Spacer(Modifier.height(22.dp))
-                Text("TOP BOOST  •  VERSION 1.0.1", color = Muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+                Text("TOP BOOST  •  VERSION 1.0.2", color = Muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
                 Spacer(Modifier.height(8.dp))
             }
         }
