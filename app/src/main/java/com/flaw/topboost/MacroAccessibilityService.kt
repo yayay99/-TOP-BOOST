@@ -18,11 +18,60 @@ class MacroAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
     override fun onInterrupt() = Unit
 
+    @Volatile private var repeating = false
+    private var repeatX = 0f
+    private var repeatY = 0f
+    private var repeatInterval = 180L
+    private var gestureInFlight = false
+
     fun runMacro(x: Float, y: Float, intervalMs: Long) {
-        repeatTap(x, y, intervalMs.coerceIn(45L, 800L), 5)
+        dispatchTap(x, y)
     }
 
-    private fun repeatTap(x: Float, y: Float, interval: Long, remaining: Int) {
+    fun startRepeatTap(x: Float, y: Float, intervalMs: Long) {
+        repeatX = x
+        repeatY = y
+        repeatInterval = intervalMs.coerceIn(65L, 800L)
+        if (repeating) return
+        repeating = true
+        sendNextRepeatTap()
+    }
+
+    fun stopRepeatTap() {
+        repeating = false
+        mainHandler.removeCallbacks(repeatRunnable)
+    }
+
+    private val repeatRunnable = Runnable { sendNextRepeatTap() }
+
+    private fun sendNextRepeatTap() {
+        if (!repeating || gestureInFlight) return
+        val path = Path().apply {
+            moveTo(repeatX, repeatY)
+            lineTo(repeatX + 1f, repeatY + 1f)
+        }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 45))
+            .build()
+        gestureInFlight = true
+        val accepted = dispatchGesture(gesture, object : GestureResultCallback() {
+            override fun onCompleted(gestureDescription: GestureDescription?) {
+                gestureInFlight = false
+                if (repeating) mainHandler.postDelayed(repeatRunnable, repeatInterval)
+            }
+
+            override fun onCancelled(gestureDescription: GestureDescription?) {
+                gestureInFlight = false
+                if (repeating) mainHandler.postDelayed(repeatRunnable, repeatInterval)
+            }
+        }, null)
+        if (!accepted) {
+            gestureInFlight = false
+            if (repeating) mainHandler.postDelayed(repeatRunnable, repeatInterval)
+        }
+    }
+
+    private fun dispatchTap(x: Float, y: Float) {
         val path = Path().apply {
             moveTo(x, y)
             lineTo(x + 1f, y + 1f)
@@ -30,16 +79,11 @@ class MacroAccessibilityService : AccessibilityService() {
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, 45))
             .build()
-        dispatchGesture(gesture, object : GestureResultCallback() {
-            override fun onCompleted(gestureDescription: GestureDescription?) {
-                if (remaining > 1) mainHandler.postDelayed(
-                    { repeatTap(x, y, interval, remaining - 1) }, interval
-                )
-            }
-        }, null)
+        dispatchGesture(gesture, null, null)
     }
 
     override fun onDestroy() {
+        stopRepeatTap()
         if (active === this) active = null
         mainHandler.removeCallbacksAndMessages(null)
         super.onDestroy()
