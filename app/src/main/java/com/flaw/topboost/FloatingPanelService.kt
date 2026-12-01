@@ -404,16 +404,35 @@ class FloatingPanelService : Service() {
     private fun updateGameState() {
         val now = System.currentTimeMillis()
         val usage = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-        val events = usage.queryEvents(lastQueryTime, now)
+        // Recheck a rolling window so a short/missed UsageEvents batch cannot
+        // incorrectly hide the overlay while the game is still open.
+        val queryStart = (now - 60_000L).coerceAtLeast(0L)
+        val events = usage.queryEvents(queryStart, now)
         val event = UsageEvents.Event()
+        var latestResumeTime = 0L
+        var detectedGame = gameForeground
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
             if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED) {
-                gameForeground = event.packageName == "com.dts.freefireth" ||
-                    event.packageName == "com.dts.freefiremax"
+                val pkg = event.packageName.orEmpty()
+                // Ignore transient system UI and TOP BOOST itself. These can
+                // appear during overlay interactions and are not game exits.
+                if (pkg.isNotBlank() &&
+                    pkg != packageName &&
+                    pkg != "com.android.systemui" &&
+                    pkg != "com.android.permissioncontroller" &&
+                    pkg != "com.google.android.permissioncontroller" &&
+                    event.timeStamp >= latestResumeTime
+                ) {
+                    latestResumeTime = event.timeStamp
+                    detectedGame = pkg == "com.dts.freefireth" ||
+                        pkg == "com.dts.freefiremax"
+                }
             }
         }
+        if (latestResumeTime > 0L) gameForeground = detectedGame
         lastQueryTime = now
+
         val desiredVisibility = if (gameForeground) View.VISIBLE else View.GONE
         floatingBubble?.let { bubble ->
             if (bubble.visibility != desiredVisibility) bubble.visibility = desiredVisibility
@@ -425,9 +444,7 @@ class FloatingPanelService : Service() {
         if (gameForeground) {
             if (macroEnabled) showMacroMarkers()
             if (crosshairEnabled) showCrosshair()
-            // Start the clearly-labelled visual simulation only while the game is foreground.
-            handler.removeCallbacks(simulatedFps)
-            handler.post(simulatedFps)
+            if (handler.hasCallbacks(simulatedFps).not()) handler.post(simulatedFps)
         } else {
             handler.removeCallbacks(simulatedFps)
             hideMacroMarkers()
@@ -442,7 +459,6 @@ class FloatingPanelService : Service() {
             }
         }
     }
-
 
     private fun toggleMacro() {
         macroEnabled = !macroEnabled
