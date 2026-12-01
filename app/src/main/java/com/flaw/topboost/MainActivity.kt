@@ -17,6 +17,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,6 +25,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Gamepad
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.NetworkCheck
@@ -61,6 +65,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun TopBoostApp(activity: ComponentActivity) {
     var selected by remember { mutableStateOf("Free Fire") }
+    var activeTab by remember { mutableStateOf("Beranda") }
     var networkLabel by remember { mutableStateOf("Memeriksa…") }
     var memoryLabel by remember { mutableStateOf("—") }
     var refreshLabel by remember { mutableStateOf("—") }
@@ -86,7 +91,9 @@ private fun TopBoostApp(activity: ComponentActivity) {
         onBackground = Color.White, onSurface = Color.White
     )) {
         Surface(Modifier.fillMaxSize(), color = Ink) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+            Box(Modifier.fillMaxSize()) {
+                if (activeTab == "Beranda") {
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 104.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("TOP BOOST", fontSize = 27.sp, fontWeight = FontWeight.Black, color = Color.White)
@@ -229,7 +236,125 @@ private fun TopBoostApp(activity: ComponentActivity) {
                 Spacer(Modifier.height(22.dp))
                 Text("TOP BOOST  •  VERSION 1.0.3", color = Muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
                 Spacer(Modifier.height(8.dp))
+                    }
+                } else if (activeTab == "Sensivitas") {
+                    SensitivityScreen()
+                } else {
+                    ProfileScreen(activity)
+                }
+                IosTabBar(
+                    selected = activeTab,
+                    onSelect = { activeTab = it },
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 12.dp)
+                )
             }
+        }
+    }
+}
+
+@Composable
+private fun IosTabBar(selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
+    val tabs = listOf(
+        Triple("Beranda", Icons.Default.Home, "Beranda"),
+        Triple("Sensivitas", Icons.Default.Tune, "Sensivitas"),
+        Triple("Profil", Icons.Default.Person, "Profil")
+    )
+    Surface(
+        modifier = modifier.fillMaxWidth().height(76.dp),
+        color = Color(0xE91A1A20),
+        shape = RoundedCornerShape(40.dp),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+        shadowElevation = 18.dp
+    ) {
+        Row(Modifier.fillMaxSize().padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
+            tabs.forEach { (label, icon, _) ->
+                val active = selected == label
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                        .background(
+                            if (active) Color(0xFF34313D) else Color.Transparent,
+                            RoundedCornerShape(34.dp)
+                        )
+                        .clickable { onSelect(label) }
+                        .padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(icon, contentDescription = label,
+                        tint = if (active) Color.White else Color(0xFFAAA7B1),
+                        modifier = Modifier.size(23.dp))
+                    Spacer(Modifier.height(3.dp))
+                    Text(label, color = if (active) Color.White else Color(0xFFAAA7B1),
+                        fontSize = 10.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SensitivityScreen() {
+    var general by remember { mutableFloatStateOf(85f) }
+    var redDot by remember { mutableFloatStateOf(78f) }
+    var scope2x by remember { mutableFloatStateOf(72f) }
+    var scope4x by remember { mutableFloatStateOf(65f) }
+    var sniper by remember { mutableFloatStateOf(50f) }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, top = 28.dp, end = 20.dp, bottom = 112.dp)
+    ) {
+        Text("SENSIVITAS", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
+        Text("Atur rekomendasi sensitivitas Free Fire", color = Muted, fontSize = 12.sp)
+        Spacer(Modifier.height(22.dp))
+        SensitivitySlider("Lihat Sekeliling", general) { general = it }
+        SensitivitySlider("Red Dot", redDot) { redDot = it }
+        SensitivitySlider("Scope 2x", scope2x) { scope2x = it }
+        SensitivitySlider("Scope 4x", scope4x) { scope4x = it }
+        SensitivitySlider("AWM / Sniper", sniper) { sniper = it }
+        Spacer(Modifier.height(12.dp))
+        Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {
+            Text(
+                "Nilai di sini adalah rekomendasi/catatan untuk kamu sesuaikan manual di pengaturan Free Fire. TOP BOOST tidak mengubah sensitivitas game secara otomatis.",
+                color = Muted, fontSize = 11.sp, lineHeight = 16.sp, modifier = Modifier.padding(15.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SensitivitySlider(label: String, value: Float, onValue: (Float) -> Unit) {
+    Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Text(value.toInt().toString(), color = Purple, fontWeight = FontWeight.Bold)
+            }
+            Slider(value = value, onValueChange = onValue, valueRange = 0f..100f,
+                colors = SliderDefaults.colors(thumbColor = Purple, activeTrackColor = Purple))
+        }
+    }
+}
+
+@Composable
+private fun ProfileScreen(activity: ComponentActivity) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, top = 28.dp, end = 20.dp, bottom = 112.dp)) {
+        Text("PROFIL", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
+        Text("Informasi aplikasi dan perangkat", color = Muted, fontSize = 12.sp)
+        Spacer(Modifier.height(22.dp))
+        Surface(color = Panel, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(18.dp)) {
+                Text("TOP BOOST", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                Text("Gaming Toolkit", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(14.dp))
+                Text("Versi aplikasi 1.0.3", color = Muted, fontSize = 12.sp)
+                Text("Android 11 atau lebih baru", color = Muted, fontSize = 12.sp)
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        OutlinedButton(onClick = {
+            activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + activity.packageName)))
+        }, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, Purple),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
+            Text("PENGATURAN APLIKASI")
         }
     }
 }
