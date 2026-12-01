@@ -485,17 +485,35 @@ class FloatingPanelService : Service() {
         var startX = 0
         var startY = 0
         var moved = false
+        var repeatStarted = false
+        val holdToRepeat = Runnable {
+            if (!moved && macroEnabled && gameForeground) {
+                val macro = MacroAccessibilityService.active
+                if (macro != null) {
+                    repeatStarted = true
+                    macro.startRepeatTap(lp.x + lp.width / 2f, lp.y + lp.height / 2f, macroIntervalMs)
+                }
+            }
+        }
         marker.setOnTouchListener { view, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = event.rawX; downY = event.rawY
-                    startX = lp.x; startY = lp.y; moved = false
+                    startX = lp.x; startY = lp.y; moved = false; repeatStarted = false
+                    handler.removeCallbacks(holdToRepeat)
+                    handler.postDelayed(holdToRepeat, 280L)
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.rawX - downX
                     val dy = event.rawY - downY
-                    if (kotlin.math.abs(dx) > dpMacro(5) || kotlin.math.abs(dy) > dpMacro(5)) moved = true
+                    if (kotlin.math.abs(dx) > dpMacro(7) || kotlin.math.abs(dy) > dpMacro(7)) {
+                        if (!moved) {
+                            moved = true
+                            handler.removeCallbacks(holdToRepeat)
+                            if (repeatStarted) MacroAccessibilityService.active?.stopRepeatTap()
+                        }
+                    }
                     if (moved) {
                         lp.x = (startX + dx).toInt().coerceIn(0, (width - lp.width).coerceAtLeast(0))
                         lp.y = (startY + dy).toInt().coerceIn(0, (height - lp.height).coerceAtLeast(0))
@@ -503,8 +521,11 @@ class FloatingPanelService : Service() {
                     }
                     true
                 }
-                MotionEvent.ACTION_UP -> {
-                    if (moved) {
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    handler.removeCallbacks(holdToRepeat)
+                    if (repeatStarted) {
+                        MacroAccessibilityService.active?.stopRepeatTap()
+                    } else if (moved) {
                         prefs.edit().putInt("x_$index", lp.x).putInt("y_$index", lp.y).apply()
                     } else {
                         val macro = MacroAccessibilityService.active
@@ -512,9 +533,7 @@ class FloatingPanelService : Service() {
                             Toast.makeText(this, "Aktifkan izin Aksesibilitas TOP BOOST untuk menjalankan Macro.", Toast.LENGTH_LONG).show()
                             try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
                         } else {
-                            view.visibility = View.INVISIBLE
                             macro.runMacro(lp.x + lp.width / 2f, lp.y + lp.height / 2f, macroIntervalMs)
-                            handler.postDelayed({ if (macroEnabled && gameForeground) view.visibility = View.VISIBLE }, macroIntervalMs * 5L + 700L)
                         }
                     }
                     true
@@ -585,7 +604,7 @@ class FloatingPanelService : Service() {
             LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dpMacro(5) })
         box.addView(top)
         val speedLabel = TextView(this).apply {
-            text = "KECEPATAN MACRO  •  ${macroIntervalMs} ms"
+            text = "ULANGAN SAAT DITAHAN  •  ${macroIntervalMs} ms"
             setTextColor(Color.rgb(205, 170, 255)); textSize = 10f
             setPadding(0, dpMacro(5), 0, 0)
         }
@@ -598,7 +617,7 @@ class FloatingPanelService : Service() {
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                     macroIntervalMs = (500L - progress * 4.55).toLong().coerceIn(45L, 500L)
-                    speedLabel.text = "KECEPATAN MACRO  •  ${macroIntervalMs} ms"
+                    speedLabel.text = "ULANGAN SAAT DITAHAN  •  ${macroIntervalMs} ms"
                 }
                 override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
                 override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
@@ -721,7 +740,7 @@ class FloatingPanelService : Service() {
         val macroButton = action("◎ MACRO") { toggleMacro() }
         macroRow.addView(macroButton, LinearLayout.LayoutParams(dp(92), dp(34)))
         macroRow.addView(TextView(this).apply {
-            text = "3 ZONA • TAP BERULANG"
+            text = "TAHAN UNTUK ULANG • LEPAS UNTUK STOP"
             setTextColor(Color.rgb(205, 170, 255))
             textSize = 9f
             setPadding(dp(8), 0, 0, 0)
