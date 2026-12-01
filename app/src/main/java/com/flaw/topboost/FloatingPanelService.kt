@@ -36,10 +36,13 @@ class FloatingPanelService : Service() {
     private var gameForeground = false
     private var crosshairView: CrosshairOverlayView? = null
     private var crosshairEnabled = false
-    private var crosshairStyle = 0
-    private var crosshairColorIndex = 0
-    private var crosshairSize = 28f
+    private val crosshairPrefs by lazy { getSharedPreferences("crosshair_settings", MODE_PRIVATE) }
+    private var crosshairStyle = crosshairPrefs.getInt("style", 0).coerceIn(0, 6)
+    private var crosshairColorIndex = crosshairPrefs.getInt("color", 0).coerceIn(0, 3)
+    private var crosshairSize = crosshairPrefs.getFloat("size", 28f).coerceIn(12f, 64f)
+    private var crosshairOpacity = crosshairPrefs.getInt("opacity", 90).coerceIn(15, 100)
     private val crosshairColors = intArrayOf(Color.WHITE, Color.CYAN, Color.RED, Color.YELLOW)
+    private var crosshairControls: LinearLayout? = null
     private var lastQueryTime = 0L
     private var pingValueView: TextView? = null
     private val handler = Handler(Looper.getMainLooper())
@@ -72,24 +75,31 @@ class FloatingPanelService : Service() {
             val cy = height / 2f
             val radius = crosshairSize
             paint.color = crosshairColors[crosshairColorIndex]
+            paint.alpha = (255 * crosshairOpacity / 100f).toInt()
+            val gap = radius * 0.24f
             when (crosshairStyle) {
                 0 -> {
-                    canvas.drawLine(cx - radius, cy, cx - 7f, cy, paint)
-                    canvas.drawLine(cx + 7f, cy, cx + radius, cy, paint)
-                    canvas.drawLine(cx, cy - radius, cx, cy - 7f, paint)
-                    canvas.drawLine(cx, cy + 7f, cx, cy + radius, paint)
+                    canvas.drawLine(cx-radius,cy,cx-gap,cy,paint); canvas.drawLine(cx+gap,cy,cx+radius,cy,paint)
+                    canvas.drawLine(cx,cy-radius,cx,cy-gap,paint); canvas.drawLine(cx,cy+gap,cx,cy+radius,paint)
                 }
-                1 -> {
-                    paint.style = Paint.Style.FILL
-                    canvas.drawCircle(cx, cy, 4f, paint)
-                    paint.style = Paint.Style.STROKE
+                1 -> { paint.style=Paint.Style.FILL; canvas.drawCircle(cx,cy,4f,paint); paint.style=Paint.Style.STROKE }
+                2 -> { canvas.drawCircle(cx,cy,radius*.68f,paint); canvas.drawCircle(cx,cy,2.5f,paint) }
+                3 -> {
+                    canvas.drawLine(cx-radius,cy,cx+radius,cy,paint); canvas.drawLine(cx,cy-radius,cx,cy+radius,paint)
+                    canvas.drawCircle(cx,cy,3f,paint)
+                }
+                4 -> {
+                    canvas.drawLine(cx-radius,cy-radius,cx-gap,cy-gap,paint); canvas.drawLine(cx+gap,cy-gap,cx+radius,cy-radius,paint)
+                    canvas.drawLine(cx-radius,cy+radius,cx-gap,cy+gap,paint); canvas.drawLine(cx+gap,cy+gap,cx+radius,cy+radius,paint)
+                }
+                5 -> {
+                    canvas.drawCircle(cx,cy,radius*.72f,paint)
+                    canvas.drawLine(cx-radius,cy,cx-radius*.78f,cy,paint); canvas.drawLine(cx+radius*.78f,cy,cx+radius,cy,paint)
                 }
                 else -> {
-                    canvas.drawCircle(cx, cy, radius * 0.65f, paint)
-                    canvas.drawLine(cx - radius, cy, cx - radius * 0.72f, cy, paint)
-                    canvas.drawLine(cx + radius * 0.72f, cy, cx + radius, cy, paint)
-                    canvas.drawLine(cx, cy - radius, cx, cy - radius * 0.72f, paint)
-                    canvas.drawLine(cx, cy + radius * 0.72f, cx, cy + radius, paint)
+                    canvas.drawLine(cx-radius,cy,cx-radius*.35f,cy,paint); canvas.drawLine(cx+radius*.35f,cy,cx+radius,cy,paint)
+                    canvas.drawLine(cx,cy-radius,cx,cy-radius*.35f,paint); canvas.drawLine(cx,cy+radius*.35f,cx,cy+radius,paint)
+                    paint.style=Paint.Style.FILL; canvas.drawCircle(cx,cy,2.5f,paint); paint.style=Paint.Style.STROKE
                 }
             }
         }
@@ -250,6 +260,80 @@ class FloatingPanelService : Service() {
             panel?.addView(box, 1)
             fireDragControls = box
         } catch (_: Exception) { }
+    }
+
+    private fun showCrosshairControls() {
+        crosshairControls?.let { it.visibility = View.VISIBLE; return }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dpMacro(9), dpMacro(7), dpMacro(9), dpMacro(7))
+            background = GradientDrawable().apply {
+                setColor(Color.argb(245, 16, 13, 25)); cornerRadius = dpMacro(12).toFloat()
+                setStroke(dpMacro(1), Color.rgb(145, 85, 220))
+            }
+        }
+        fun label(value: String) = TextView(this).apply {
+            text=value; textSize=10f; setTextColor(Color.rgb(205,170,255))
+        }
+        box.addView(label("CROSSHAIR • 7 MODEL"))
+        val styles=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL }
+        repeat(7) { index ->
+            val b=TextView(this).apply {
+                text=(index+1).toString(); gravity=Gravity.CENTER; textSize=11f
+                setTextColor(Color.WHITE)
+                background=GradientDrawable().apply {
+                    setColor(if(crosshairStyle==index) Color.rgb(91,48,139) else Color.rgb(43,35,55))
+                    cornerRadius=dpMacro(7).toFloat()
+                }
+                setOnClickListener {
+                    crosshairStyle=index; crosshairPrefs.edit().putInt("style",index).apply()
+                    crosshairView?.invalidate()
+                    for(n in 0 until styles.childCount) (styles.getChildAt(n) as TextView).setBackgroundColor(Color.TRANSPARENT)
+                    b.background=GradientDrawable().apply { setColor(Color.rgb(91,48,139)); cornerRadius=dpMacro(7).toFloat() }
+                }
+            }
+            styles.addView(b,LinearLayout.LayoutParams(0,dpMacro(30),1f).apply { if(index>0) leftMargin=dpMacro(3) })
+        }
+        box.addView(styles)
+        box.addView(label("UKURAN"))
+        box.addView(SeekBar(this).apply {
+            max=52; progress=(crosshairSize-12f).toInt()
+            setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s:SeekBar?,p:Int,fromUser:Boolean) {
+                    crosshairSize=(p+12).toFloat(); crosshairPrefs.edit().putFloat("size",crosshairSize).apply(); crosshairView?.invalidate()
+                }
+                override fun onStartTrackingTouch(s:SeekBar?)=Unit
+                override fun onStopTrackingTouch(s:SeekBar?)=Unit
+            })
+        })
+        box.addView(label("OPASITAS"))
+        box.addView(SeekBar(this).apply {
+            max=85; progress=crosshairOpacity-15
+            setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s:SeekBar?,p:Int,fromUser:Boolean) {
+                    crosshairOpacity=p+15; crosshairPrefs.edit().putInt("opacity",crosshairOpacity).apply(); crosshairView?.invalidate()
+                }
+                override fun onStartTrackingTouch(s:SeekBar?)=Unit
+                override fun onStopTrackingTouch(s:SeekBar?)=Unit
+            })
+        })
+        val colors=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL }
+        crosshairColors.forEachIndexed { index,color ->
+            val b=TextView(this).apply {
+                text=listOf("PUTIH","CYAN","MERAH","KUNING")[index]; textSize=9f; gravity=Gravity.CENTER
+                setTextColor(color); setOnClickListener {
+                    crosshairColorIndex=index; crosshairPrefs.edit().putInt("color",index).apply(); crosshairView?.invalidate()
+                }
+            }
+            colors.addView(b,LinearLayout.LayoutParams(0,dpMacro(32),1f))
+        }
+        box.addView(colors)
+        val close=TextView(this).apply {
+            text="TUTUP"; gravity=Gravity.CENTER; textSize=10f; setTextColor(Color.WHITE)
+            setOnClickListener { crosshairControls?.visibility=View.GONE }
+        }
+        box.addView(close,LinearLayout.LayoutParams(-1,dpMacro(30)))
+        try { panel?.addView(box,2); crosshairControls=box } catch (_:Exception) { }
     }
 
     private fun showCrosshair() {
@@ -617,7 +701,7 @@ class FloatingPanelService : Service() {
 
         val cross = action("◎ CROSS") {
             crosshairEnabled = !crosshairEnabled
-            if (crosshairEnabled && gameForeground) showCrosshair() else hideCrosshair()
+            if (crosshairEnabled && gameForeground) { showCrosshair(); showCrosshairControls() } else { hideCrosshair(); crosshairControls?.visibility = View.GONE }
             Toast.makeText(this@FloatingPanelService,
                 if (crosshairEnabled) "Crosshair aktif." else "Crosshair dimatikan.",
                 Toast.LENGTH_SHORT).show()
