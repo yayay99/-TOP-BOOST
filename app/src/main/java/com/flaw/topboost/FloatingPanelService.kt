@@ -47,6 +47,7 @@ class FloatingPanelService : Service() {
     private var lastQueryTime = 0L
     private var pingValueView: TextView? = null
     private val handler = Handler(Looper.getMainLooper())
+    @Volatile private var serviceDestroyed = false
     private val macroViews = mutableListOf<TextView>()
     private val macroLayouts = mutableListOf<WindowManager.LayoutParams>()
     private var macroControls: LinearLayout? = null
@@ -63,7 +64,7 @@ class FloatingPanelService : Service() {
                 // A UsageStats/overlay error must not crash the whole TOP BOOST process.
                 Log.e("TOP-BOOST", "Panel monitor failed; will retry", e)
             } finally {
-                if (!isDestroyed) {
+                if (!serviceDestroyed) {
                     handler.removeCallbacks(this)
                     handler.postDelayed(this, if (gameForeground) 10000L else 6000L)
                 }
@@ -389,6 +390,7 @@ class FloatingPanelService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        serviceDestroyed = false
         return try {
             if (!Settings.canDrawOverlays(this) || !hasUsageAccess()) {
                 Toast.makeText(this, "Izinkan overlay dan akses penggunaan aplikasi untuk TOP BOOST.", Toast.LENGTH_LONG).show()
@@ -930,6 +932,7 @@ class FloatingPanelService : Service() {
     }
 
     override fun onDestroy() {
+        serviceDestroyed = true
         handler.removeCallbacks(monitor)
         handler.removeCallbacks(simulatedFps)
         hideMacroMarkers()
