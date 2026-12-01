@@ -388,7 +388,7 @@ private fun SensitivitySlider(label: String, description: String, value: Float, 
             Slider(
                 value = value,
                 onValueChange = onValue,
-                valueRange = 0f..100f,
+                valueRange = 0f..200f,
                 colors = SliderDefaults.colors(
                     thumbColor = Color.White,
                     activeTrackColor = Purple,
