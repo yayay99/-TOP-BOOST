@@ -26,9 +26,6 @@ import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import android.os.SystemClock
-import java.net.InetSocketAddress
-import java.net.Socket
-import java.util.concurrent.Executors
 
 class FloatingPanelService : Service() {
     private lateinit var windowManager: WindowManager
@@ -45,7 +42,6 @@ class FloatingPanelService : Service() {
     private val crosshairColors = intArrayOf(Color.WHITE, Color.CYAN, Color.RED, Color.YELLOW)
     private var lastQueryTime = 0L
     private var pingValueView: TextView? = null
-    private val pingExecutor = Executors.newSingleThreadExecutor()
     private val handler = Handler(Looper.getMainLooper())
     private val macroViews = mutableListOf<TextView>()
     private val macroLayouts = mutableListOf<WindowManager.LayoutParams>()
@@ -60,17 +56,6 @@ class FloatingPanelService : Service() {
             updateGameState()
             // Poll less often while gaming to reduce TOP BOOST's own CPU wakeups.
             handler.postDelayed(this, if (gameForeground) 10000L else 6000L)
-        }
-    }
-
-    private val pingMonitor = object : Runnable {
-        override fun run() {
-            if (!gameForeground || panel == null) return
-            pingExecutor.execute {
-                val result = measureInternetLatency()
-                handler.post { pingValueView?.text = "PING INTERNET • $result" }
-            }
-            handler.postDelayed(this, 15000L)
         }
     }
 
@@ -299,24 +284,6 @@ class FloatingPanelService : Service() {
         crosshairView = null
     }
 
-    private fun measureInternetLatency(): String {
-        return try {
-            val started = SystemClock.elapsedRealtime()
-            Socket().use { socket ->
-                socket.tcpNoDelay = true
-                socket.connect(InetSocketAddress("1.1.1.1", 443), 1500)
-            }
-            val ms = SystemClock.elapsedRealtime() - started
-            when {
-                ms < 50 -> "$ms ms • TARGET"
-                ms < 100 -> "$ms ms • SEDANG"
-                else -> "$ms ms • TINGGI"
-            }
-        } catch (_: Exception) {
-            "N/A"
-        }
-    }
-
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -366,15 +333,13 @@ class FloatingPanelService : Service() {
             if (macroEnabled) showMacroMarkers()
             if (crosshairEnabled) showCrosshair()
             // Never run repeated external ping probes while the game is foreground.
-            handler.removeCallbacks(pingMonitor)
-            pingValueView?.text = if (boostEnabled) "OPTIMASI PANEL • AKTIF" else "MONITORING RINGAN • AKTIF"
+            pingValueView?.text = if (boostEnabled) "OPTIMASI RINGAN • AKTIF" else "MONITORING • AKTIF"
         } else {
             hideMacroMarkers()
             macroControls?.visibility = View.GONE
             hideCrosshair()
             hideFireDragGuide()
-            handler.removeCallbacks(pingMonitor)
-            pingValueView?.text = "PING INTERNET • —"
+            pingValueView?.text = "MONITORING • MENUNGGU GAME"
             fireDragControls?.visibility = View.GONE
             if (boostEnabled) {
                 boostEnabled = false
@@ -635,11 +600,9 @@ class FloatingPanelService : Service() {
         val boost = action("⚡ BOOST") {
             boostEnabled = !boostEnabled
             if (boostEnabled) {
-                handler.removeCallbacks(pingMonitor)
                 pingValueView?.text = "OPTIMASI PANEL AKTIF"
                 Toast.makeText(this@FloatingPanelService, "Aktivitas latar TOP BOOST dikurangi selama bermain.", Toast.LENGTH_SHORT).show()
             } else {
-                if (gameForeground) handler.post(pingMonitor)
                 Toast.makeText(this@FloatingPanelService, "Optimasi panel dimatikan.", Toast.LENGTH_SHORT).show()
             }
         }
@@ -684,7 +647,7 @@ class FloatingPanelService : Service() {
         root.addView(macroRow)
 
         pingValueView = TextView(this).apply {
-            text = "PING INTERNET • menunggu game"
+            text = "MONITORING • menunggu game"
             setTextColor(Color.rgb(205, 170, 255))
             textSize = 10f
             setPadding(dp(5), dp(5), dp(5), 0)
@@ -815,7 +778,6 @@ class FloatingPanelService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacks(monitor)
-        handler.removeCallbacks(pingMonitor)
         hideMacroMarkers()
         macroControls?.let { try { windowManager.removeView(it) } catch (_: Exception) { } }
         macroControls = null
@@ -823,7 +785,6 @@ class FloatingPanelService : Service() {
         fireDragControls = null
         hideCrosshair()
         hideFireDragGuide()
-        pingExecutor.shutdownNow()
         panel?.let { try { windowManager.removeView(it) } catch (_: Exception) { } }
         panel = null
         floatingBubble?.let { try { windowManager.removeView(it) } catch (_: Exception) { } }
