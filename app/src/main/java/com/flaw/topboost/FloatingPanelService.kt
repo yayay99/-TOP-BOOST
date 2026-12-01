@@ -59,7 +59,7 @@ class FloatingPanelService : Service() {
         override fun run() {
             updateGameState()
             // Poll less often while gaming to reduce TOP BOOST's own CPU wakeups.
-            handler.postDelayed(this, if (boostEnabled) 6000L else 4000L)
+            handler.postDelayed(this, if (gameForeground) 10000L else 6000L)
         }
     }
 
@@ -111,7 +111,10 @@ class FloatingPanelService : Service() {
     }
 
     private var fireDragGuideView: View? = null
+    private var fireDragControls: LinearLayout? = null
     private var fireDragEnabled = false
+    private var fireDragLevel = getSharedPreferences("fire_drag_settings", MODE_PRIVATE).getInt("drag_level", 60).coerceIn(1, 100)
+    private var fireDragProfile = getSharedPreferences("fire_drag_settings", MODE_PRIVATE).getString("drag_profile", "BALANCE") ?: "BALANCE"
 
     private inner class FireDragGuideOverlay(context: Context) : View(context) {
         private val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -124,7 +127,8 @@ class FloatingPanelService : Service() {
             super.onDraw(canvas)
             val x = width * 0.82f
             val y1 = height * 0.78f
-            val y2 = height * 0.64f
+            val travel = 0.08f + (fireDragLevel / 100f) * 0.20f
+            val y2 = y1 - height * travel
             canvas.drawLine(x, y1, x, y2, guidePaint)
             canvas.drawLine(x, y2, x - 18f, y2 + 20f, guidePaint)
             canvas.drawLine(x, y2, x + 18f, y2 + 20f, guidePaint)
@@ -154,6 +158,120 @@ class FloatingPanelService : Service() {
     private fun hideFireDragGuide() {
         fireDragGuideView?.let { try { windowManager.removeView(it) } catch (_: Exception) { } }
         fireDragGuideView = null
+    }
+
+    private fun showFireDragControls() {
+        if (fireDragControls != null) {
+            fireDragControls?.visibility = View.VISIBLE
+            return
+        }
+        val prefs = getSharedPreferences("fire_drag_settings", MODE_PRIVATE)
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dpMacro(10), dpMacro(8), dpMacro(10), dpMacro(8))
+            background = GradientDrawable().apply {
+                setColor(Color.argb(245, 16, 13, 25))
+                cornerRadius = dpMacro(14).toFloat()
+                setStroke(dpMacro(1), Color.rgb(145, 85, 220))
+            }
+        }
+        val heading = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        heading.addView(TextView(this).apply {
+            text = "FIRE DRAG  •  $fireDragProfile"
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+        }, LinearLayout.LayoutParams(0, dpMacro(32), 1f))
+        val close = TextView(this).apply {
+            text = "×"
+            textSize = 18f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setOnClickListener { fireDragControls?.visibility = View.GONE }
+        }
+        heading.addView(close, LinearLayout.LayoutParams(dpMacro(32), dpMacro(32)))
+        box.addView(heading)
+
+        val valueLabel = TextView(this).apply {
+            text = "DRAG LEVEL  •  $fireDragLevel / 100"
+            textSize = 10f
+            setTextColor(Color.rgb(205, 170, 255))
+        }
+        box.addView(valueLabel)
+        val slider = SeekBar(this).apply {
+            max = 99
+            progress = fireDragLevel - 1
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(165, 95, 245))
+            thumbTintList = android.content.res.ColorStateList.valueOf(Color.rgb(210, 175, 255))
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    fireDragLevel = progress + 1
+                    fireDragProfile = "CUSTOM"
+                    valueLabel.text = "DRAG LEVEL  •  $fireDragLevel / 100"
+                    heading.getChildAt(0).let { (it as TextView).text = "FIRE DRAG  •  $fireDragProfile" }
+                    prefs.edit().putInt("drag_level", fireDragLevel).putString("drag_profile", fireDragProfile).apply()
+                    fireDragGuideView?.invalidate()
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+            })
+        }
+        box.addView(slider)
+
+        val presets = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        fun preset(label: String, level: Int) = TextView(this).apply {
+            text = label
+            gravity = Gravity.CENTER
+            textSize = 10f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                setColor(if (fireDragProfile == label) Color.rgb(91, 48, 139) else Color.rgb(43, 35, 55))
+                cornerRadius = dpMacro(8).toFloat()
+                setStroke(dpMacro(1), Color.rgb(115, 76, 155))
+            }
+            setOnClickListener {
+                fireDragLevel = level
+                fireDragProfile = label
+                slider.progress = level - 1
+                valueLabel.text = "DRAG LEVEL  •  $fireDragLevel / 100"
+                (heading.getChildAt(0) as TextView).text = "FIRE DRAG  •  $fireDragProfile"
+                prefs.edit().putInt("drag_level", level).putString("drag_profile", label).apply()
+                fireDragGuideView?.invalidate()
+            }
+        }
+        listOf(Triple("LOW", 35, 1), Triple("BALANCE", 60, 2), Triple("FAST", 85, 3)).forEach { item ->
+            presets.addView(preset(item.first, item.second),
+                LinearLayout.LayoutParams(0, dpMacro(36), 1f).apply { if (item.third > 1) leftMargin = dpMacro(5) })
+        }
+        box.addView(presets)
+
+        val note = TextView(this).apply {
+            text = "Panduan drag manual • bukan auto-aim"
+            textSize = 9f
+            setTextColor(Color.LTGRAY)
+            setPadding(0, dpMacro(5), 0, 0)
+        }
+        box.addView(note)
+        val params = WindowManager.LayoutParams(
+            dpMacro(244), WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            y = dpMacro(112)
+        }
+        try {
+            windowManager.addView(box, params)
+            fireDragControls = box
+        } catch (_: Exception) { }
     }
 
     private fun showCrosshair() {
@@ -254,8 +372,9 @@ class FloatingPanelService : Service() {
         if (gameForeground) {
             if (macroEnabled) showMacroMarkers()
             if (crosshairEnabled) showCrosshair()
-            if (!boostEnabled && !handler.hasCallbacks(pingMonitor)) handler.post(pingMonitor)
-            if (boostEnabled) pingValueView?.text = "OPTIMASI GAME • AKTIF"
+            // Never run repeated external ping probes while the game is foreground.
+            handler.removeCallbacks(pingMonitor)
+            pingValueView?.text = if (boostEnabled) "OPTIMASI PANEL • AKTIF" else "MONITORING RINGAN • AKTIF"
         } else {
             hideMacroMarkers()
             macroControls?.visibility = View.GONE
@@ -263,9 +382,9 @@ class FloatingPanelService : Service() {
             hideFireDragGuide()
             handler.removeCallbacks(pingMonitor)
             pingValueView?.text = "PING INTERNET • —"
+            fireDragControls?.visibility = View.GONE
             if (boostEnabled) {
                 boostEnabled = false
-                // Restore the button label when the game closes.
                 (panel?.findViewWithTag<Button>("top_boost_button"))?.text = "⚡ BOOST"
             }
         }
@@ -534,11 +653,9 @@ class FloatingPanelService : Service() {
         controls.addView(boost, LinearLayout.LayoutParams(dp(72), dp(40)).apply { marginEnd = dp(5) })
 
         val drag = action("↗ FIRE DRAG") {
-            fireDragEnabled = !fireDragEnabled
-            if (fireDragEnabled && gameForeground) showFireDragGuide() else hideFireDragGuide()
-            Toast.makeText(this@FloatingPanelService,
-                if (fireDragEnabled) "Panduan Fire Drag aktif — lakukan swipe manual." else "Panduan Fire Drag dimatikan.",
-                Toast.LENGTH_SHORT).show()
+            fireDragEnabled = true
+            if (gameForeground) showFireDragGuide()
+            showFireDragControls()
         }
         controls.addView(drag, LinearLayout.LayoutParams(dp(82), dp(40)).apply { marginEnd = dp(5) })
 
@@ -669,6 +786,8 @@ class FloatingPanelService : Service() {
         hideMacroMarkers()
         macroControls?.let { try { windowManager.removeView(it) } catch (_: Exception) { } }
         macroControls = null
+        fireDragControls?.let { try { windowManager.removeView(it) } catch (_: Exception) { } }
+        fireDragControls = null
         hideCrosshair()
         hideFireDragGuide()
         pingExecutor.shutdownNow()
