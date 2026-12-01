@@ -653,14 +653,14 @@ class FloatingPanelService : Service() {
             gravity = Gravity.CENTER_VERTICAL
         }
         val title = TextView(this).apply {
-            text = "TOP BOOST"
+            text = "⠿  TOP BOOST"
             setTextColor(Color.WHITE)
             textSize = 11f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             setPadding(dp(5), 0, dp(7), 0)
         }
-        controls.addView(title, LinearLayout.LayoutParams(dp(76), dp(42)))
+        controls.addView(title, LinearLayout.LayoutParams(dp(112), dp(42)))
 
         fun action(label: String, active: Boolean = false, onTap: () -> Unit): TextView {
             return TextView(this).apply {
