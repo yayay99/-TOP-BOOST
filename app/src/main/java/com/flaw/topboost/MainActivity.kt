@@ -37,6 +37,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.geometry.Offset
+import kotlin.math.roundToInt
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -278,13 +283,23 @@ private fun TopBoostApp(activity: ComponentActivity) {
 
 @Composable
 private fun IosTabBar(selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
+    var dragOffset by remember { mutableStateOf(Offset.Zero) }
     val tabs = listOf(
         Triple("Beranda", Icons.Default.Home, "Beranda"),
         Triple("Sensivitas", Icons.Default.Tune, "Sensivitas"),
         Triple("Profil", Icons.Default.Person, "Profil")
     )
     Surface(
-        modifier = modifier.fillMaxWidth().height(76.dp),
+        modifier = modifier
+            .offset { IntOffset(dragOffset.x.roundToInt(), dragOffset.y.roundToInt()) }
+            .pointerInput(Unit) {
+                detectDragGestures { change, dragAmount ->
+                    change.consume()
+                    dragOffset += dragAmount
+                }
+            }
+            .fillMaxWidth()
+            .height(76.dp),
         color = Color(0xE91A1A20),
         shape = RoundedCornerShape(40.dp),
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
