@@ -416,6 +416,7 @@ private fun ProfileScreen(activity: ComponentActivity) {
     val prefs = remember { activity.getSharedPreferences("topboost_accounts", Context.MODE_PRIVATE) }
     var menuExpanded by remember { mutableStateOf(false) }
     var showManageDialog by remember { mutableStateOf(false) }
+    var showFirebaseInfo by remember { mutableStateOf(false) }
     var newCode by remember { mutableStateOf("") }
     var newDevice by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
@@ -443,6 +444,13 @@ private fun ProfileScreen(activity: ComponentActivity) {
                     Text("⋮", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                    DropdownMenuItem(
+                        text = { Text("FIREBASE") },
+                        onClick = {
+                            menuExpanded = false
+                            showFirebaseInfo = true
+                        }
+                    )
                     DropdownMenuItem(
                         text = { Text("Kelola status PREM") },
                         onClick = {
@@ -547,6 +555,15 @@ private fun ProfileScreen(activity: ComponentActivity) {
             colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
             Text("PENGATURAN APLIKASI")
         }
+    }
+
+    if (BuildConfig.IS_OWNER && showFirebaseInfo) {
+        AlertDialog(
+            onDismissRequest = { showFirebaseInfo = false },
+            title = { Text("FIREBASE") },
+            text = { Text("Menu Firebase disiapkan. Status: BELUM TERHUBUNG. Hubungkan konfigurasi proyek Firebase untuk mengaktifkan sinkronisasi akun online.", color = Muted) },
+            confirmButton = { TextButton(onClick = { showFirebaseInfo = false }) { Text("MENGERTI") } }
+        )
     }
 
     if (BuildConfig.IS_OWNER && showManageDialog) {
