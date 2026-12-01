@@ -74,15 +74,24 @@ private fun TopBoostApp(activity: ComponentActivity) {
     var pingLabel by remember { mutableStateOf("Memeriksa…") }
     var message by remember { mutableStateOf("Pilih game yang ingin dimainkan.") }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(activity) {
         while (true) {
-            networkLabel = readNetwork(activity)
-            memoryLabel = readMemory(activity)
-            refreshLabel = readRefreshRate(activity)
-            batteryLabel = readBattery(activity)
-            thermalLabel = readThermalStatus(activity)
-            pingLabel = withContext(Dispatchers.IO) { measureInternetLatency() }
-            delay(10000)
+            // Pause device polling while TOP BOOST is backgrounded (for example,
+            // while Free Fire is open). This avoids periodic work during gameplay.
+            if (activity.lifecycle.currentState.isAtLeast(
+                    androidx.lifecycle.Lifecycle.State.RESUMED
+                )) {
+                networkLabel = readNetwork(activity)
+                memoryLabel = readMemory(activity)
+                refreshLabel = readRefreshRate(activity)
+                batteryLabel = readBattery(activity)
+                thermalLabel = readThermalStatus(activity)
+                // Internet test is only for the foreground dashboard, never a game booster.
+                pingLabel = withContext(Dispatchers.IO) { measureInternetLatency() }
+                delay(30000)
+            } else {
+                delay(30000)
+            }
         }
     }
 
