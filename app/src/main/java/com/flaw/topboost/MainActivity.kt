@@ -297,12 +297,12 @@ private fun SensitivityScreen() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val manufacturer = remember { Build.MANUFACTURER.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() } }
     val model = remember { Build.MODEL }
-    var general by remember { mutableFloatStateOf(178f) }
+    var cameraFree by remember { mutableFloatStateOf(115f) }
     var redDot by remember { mutableFloatStateOf(171f) }
     var scope2x by remember { mutableFloatStateOf(158f) }
     var scope4x by remember { mutableFloatStateOf(138f) }
     var sniper by remember { mutableFloatStateOf(42f) }
-    var freeLook by remember { mutableFloatStateOf(115f) }
+    var freeLook by remember { mutableFloatStateOf(178f) }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -350,7 +350,7 @@ private fun SensitivityScreen() {
         SensitivitySlider("2x Scope", "Bidikan pembesaran 2x", scope2x) { scope2x = it }
         SensitivitySlider("4x Scope", "Bidikan pembesaran 4x", scope4x) { scope4x = it }
         SensitivitySlider("Sniper Scope", "Bidikan jarak jauh", sniper) { sniper = it }
-        SensitivitySlider("Tombol Kamera Bebas", "Kecepatan kamera bebas", general) { general = it }
+        SensitivitySlider("Tombol Kamera Bebas", "Kecepatan kamera bebas", cameraFree) { cameraFree = it }
 
         Spacer(Modifier.height(4.dp))
         Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
