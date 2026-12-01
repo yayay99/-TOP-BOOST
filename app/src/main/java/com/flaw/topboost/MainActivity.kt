@@ -413,10 +413,56 @@ private fun ProfileScreen(activity: ComponentActivity) {
     val deviceBrand = remember { Build.MANUFACTURER.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() } }
     val deviceModel = remember { Build.MODEL }
     val deviceName = remember { "$deviceBrand $deviceModel".trim() }
+    val prefs = remember { activity.getSharedPreferences("topboost_accounts", Context.MODE_PRIVATE) }
+    var menuExpanded by remember { mutableStateOf(false) }
+    var showManageDialog by remember { mutableStateOf(false) }
+    var newCode by remember { mutableStateOf("") }
+    var newDevice by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    val managedUsers = remember {
+        mutableStateListOf<String>().apply {
+            addAll(prefs.getStringSet("managed_users", emptySet()) ?: emptySet())
+        }
+    }
+
+    fun saveUsers() {
+        prefs.edit().putStringSet("managed_users", managedUsers.toSet()).apply()
+    }
+    fun fields(entry: String): List<String> = entry.split("|", limit = 3).let {
+        listOf(it.getOrElse(0) { "" }, it.getOrElse(1) { "Perangkat" }, it.getOrElse(2) { "USER" })
+    }
+
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, top = 28.dp, end = 20.dp, bottom = 112.dp)) {
-        Text("PROFIL", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
-        Text("Informasi akun, aplikasi dan perangkat", color = Muted, fontSize = 12.sp)
-        Spacer(Modifier.height(22.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("PROFIL", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
+                Text("Informasi akun, aplikasi dan perangkat", color = Muted, fontSize = 12.sp)
+            }
+            Box {
+                IconButton(onClick = { menuExpanded = true }) {
+                    Text("⋮", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                }
+                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Kelola status PREM") },
+                        onClick = {
+                            menuExpanded = false
+                            showManageDialog = true
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Tambah pengguna") },
+                        onClick = {
+                            menuExpanded = false
+                            newCode = ""
+                            newDevice = ""
+                            showManageDialog = true
+                        }
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(18.dp))
         Surface(
             color = Color(0xFF21172F),
             shape = RoundedCornerShape(20.dp),
@@ -427,10 +473,10 @@ private fun ProfileScreen(activity: ComponentActivity) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("WALL OWNER", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black)
                     Spacer(Modifier.width(8.dp))
-                    Text("✓", color = Color(0xFF55D98A), fontSize = 18.sp, fontWeight = FontWeight.Black)
+                    Text("✅", color = Color(0xFF55D98A), fontSize = 16.sp)
                 }
                 Spacer(Modifier.height(5.dp))
-                Text("PREM -001", color = Color(0xFFCBAAFF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("WALL OWNER -001", color = Color(0xFFCBAAFF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(15.dp))
                 HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
                 Spacer(Modifier.height(12.dp))
@@ -439,13 +485,45 @@ private fun ProfileScreen(activity: ComponentActivity) {
                 Text(deviceName, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         }
+        Spacer(Modifier.height(18.dp))
+        Text("PENGGUNA TERDAFTAR DI PERANGKAT INI", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        if (managedUsers.isEmpty()) {
+            Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Text("Belum ada pengguna yang ditambahkan. Gunakan menu ⋮ untuk memasukkan kode dan nama perangkat pengguna.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(16.dp))
+            }
+        } else {
+            managedUsers.sortedBy { fields(it)[0] }.forEach { entry ->
+                val data = fields(entry)
+                val isPrem = data[2] == "PREM"
+                Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("WALL ${if (isPrem) "PREM ✅" else "USER"} -${data[0]}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text(data[1], color = Muted, fontSize = 11.sp)
+                        }
+                        TextButton(onClick = {
+                            val updated = "${data[0]}|${data[1]}|${if (isPrem) "USER" else "PREM"}"
+                            managedUsers.remove(entry)
+                            managedUsers.add(updated)
+                            saveUsers()
+                        }) {
+                            Text(if (isPrem) "JADIKAN USER" else "JADIKAN PREM", color = Purple, fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
+        }
+        if (message.isNotBlank()) {
+            Text(message, color = Color(0xFFFFC56B), fontSize = 11.sp)
+        }
         Spacer(Modifier.height(14.dp))
         Surface(color = Panel, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(18.dp)) {
                 Text("TOP BOOST", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
                 Text("Gaming Toolkit", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(14.dp))
-                Text("Versi aplikasi 1.0.5", color = Muted, fontSize = 12.sp)
+                Text("Versi aplikasi 1.0.8", color = Muted, fontSize = 12.sp)
                 Text("Android 11 atau lebih baru", color = Muted, fontSize = 12.sp)
             }
         }
@@ -456,6 +534,41 @@ private fun ProfileScreen(activity: ComponentActivity) {
             colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
             Text("PENGATURAN APLIKASI")
         }
+    }
+
+    if (showManageDialog) {
+        AlertDialog(
+            onDismissRequest = { showManageDialog = false },
+            title = { Text("KELOLA PENGGUNA") },
+            text = {
+                Column {
+                    Text("Masukkan nomor akun tanpa tanda hubung dan nama perangkat. Contoh nomor 002.", color = Muted, fontSize = 12.sp)
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(value = newCode, onValueChange = { newCode = it.filter(Char::isDigit).take(3) }, label = { Text("Nomor akun") }, singleLine = true)
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(value = newDevice, onValueChange = { newDevice = it.take(60) }, label = { Text("Nama perangkat") }, singleLine = true)
+                    Spacer(Modifier.height(8.dp))
+                    Text("Status awal USER. Kamu bisa mengubahnya menjadi PREM dari daftar profil.", color = Muted, fontSize = 11.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val code = newCode.padStart(3, '0')
+                    if (code == "001") {
+                        message = "Nomor 001 khusus OWNER."
+                    } else if (newCode.isBlank() || newDevice.isBlank()) {
+                        message = "Isi nomor akun dan nama perangkat."
+                    } else {
+                        managedUsers.removeAll { fields(it)[0] == code }
+                        managedUsers.add("${code}|${newDevice.trim()}|USER")
+                        saveUsers()
+                        message = "Pengguna -$code ditambahkan sebagai USER."
+                        showManageDialog = false
+                    }
+                }) { Text("SIMPAN") }
+            },
+            dismissButton = { TextButton(onClick = { showManageDialog = false }) { Text("BATAL") } }
+        )
     }
 }
 
