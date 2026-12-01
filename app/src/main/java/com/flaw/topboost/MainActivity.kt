@@ -33,15 +33,12 @@ import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.geometry.Offset
-import kotlin.math.roundToInt
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -266,7 +263,7 @@ private fun TopBoostApp(activity: ComponentActivity) {
                 Text("TOP BOOST  •  VERSION 1.0.5", color = Muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
                 Spacer(Modifier.height(8.dp))
                     }
-                } else if (activeTab == "Sensivitas") {
+                } else if (activeTab == "Sensitivitas") {
                     SensitivityScreen()
                 } else {
                     ProfileScreen(activity)
@@ -283,48 +280,47 @@ private fun TopBoostApp(activity: ComponentActivity) {
 
 @Composable
 private fun IosTabBar(selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
-    var dragOffset by remember { mutableStateOf(Offset.Zero) }
     val tabs = listOf(
         Triple("Beranda", Icons.Default.Home, "Beranda"),
-        Triple("Sensivitas", Icons.Default.Tune, "Sensivitas"),
+        Triple("Sensitivitas", Icons.Default.Tune, "Sensitivitas"),
         Triple("Profil", Icons.Default.Person, "Profil")
     )
     Surface(
-        modifier = modifier
-            .offset { IntOffset(dragOffset.x.roundToInt(), dragOffset.y.roundToInt()) }
-            .pointerInput(Unit) {
-                detectDragGestures { change, dragAmount ->
-                    change.consume()
-                    dragOffset += dragAmount
-                }
-            }
-            .fillMaxWidth()
-            .height(76.dp),
+        modifier = modifier.fillMaxWidth().height(76.dp),
         color = Color(0xE91A1A20),
         shape = RoundedCornerShape(40.dp),
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
         shadowElevation = 18.dp
     ) {
-        Row(Modifier.fillMaxSize().padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
-            tabs.forEach { (label, icon, _) ->
-                val active = selected == label
-                Column(
-                    modifier = Modifier.weight(1f).fillMaxHeight()
-                        .background(
-                            if (active) Color(0xFF34313D) else Color.Transparent,
-                            RoundedCornerShape(34.dp)
-                        )
-                        .clickable { onSelect(label) }
-                        .padding(vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Icon(icon, contentDescription = label,
-                        tint = if (active) Color.White else Color(0xFFAAA7B1),
-                        modifier = Modifier.size(23.dp))
-                    Spacer(Modifier.height(3.dp))
-                    Text(label, color = if (active) Color.White else Color(0xFFAAA7B1),
-                        fontSize = 10.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium)
+        BoxWithConstraints(Modifier.fillMaxSize().padding(5.dp)) {
+            val itemWidth = maxWidth / 3
+            val selectedIndex = tabs.indexOfFirst { it.first == selected }.coerceAtLeast(0)
+            val indicatorX by animateDpAsState(
+                targetValue = itemWidth * selectedIndex,
+                animationSpec = tween(durationMillis = 230),
+                label = "tab-indicator"
+            )
+            Box(
+                Modifier.offset(x = indicatorX).width(itemWidth).fillMaxHeight()
+                    .background(Color(0xFF34313D), RoundedCornerShape(34.dp))
+            )
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                tabs.forEach { (label, icon, _) ->
+                    val active = selected == label
+                    Column(
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                            .clickable { onSelect(label) }
+                            .padding(vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(icon, contentDescription = label,
+                            tint = if (active) Color.White else Color(0xFFAAA7B1),
+                            modifier = Modifier.size(23.dp))
+                        Spacer(Modifier.height(3.dp))
+                        Text(label, color = if (active) Color.White else Color(0xFFAAA7B1),
+                            fontSize = 10.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium)
+                    }
                 }
             }
         }
