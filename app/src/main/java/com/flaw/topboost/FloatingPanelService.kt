@@ -691,6 +691,7 @@ class FloatingPanelService : Service() {
         }
         root.addView(pingValueView)
 
+        val panelPrefs = getSharedPreferences("floating_panel_position", MODE_PRIVATE)
         val layout = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -698,9 +699,48 @@ class FloatingPanelService : Service() {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            x = 0
-            y = dp(48)
+            gravity = Gravity.TOP or Gravity.START
+            x = panelPrefs.getInt("x", dp(12)).coerceAtLeast(0)
+            y = panelPrefs.getInt("y", dp(48)).coerceAtLeast(0)
+        }
+
+        // Drag the expanded iOS-style floating dock by its TOP BOOST title.
+        var panelDownX = 0f
+        var panelDownY = 0f
+        var panelStartX = 0
+        var panelStartY = 0
+        var panelMoved = false
+        title.setOnTouchListener { view, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    panelDownX = event.rawX
+                    panelDownY = event.rawY
+                    panelStartX = layout.x
+                    panelStartY = layout.y
+                    panelMoved = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - panelDownX
+                    val dy = event.rawY - panelDownY
+                    if (kotlin.math.abs(dx) > dp(5) || kotlin.math.abs(dy) > dp(5)) panelMoved = true
+                    if (panelMoved) {
+                        val maxX = (resources.displayMetrics.widthPixels - root.width).coerceAtLeast(0)
+                        val maxY = (resources.displayMetrics.heightPixels - root.height).coerceAtLeast(0)
+                        layout.x = (panelStartX + dx).toInt().coerceIn(0, maxX)
+                        layout.y = (panelStartY + dy).toInt().coerceIn(0, maxY)
+                        try { windowManager.updateViewLayout(root, layout) } catch (_: Exception) { }
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (panelMoved) {
+                        panelPrefs.edit().putInt("x", layout.x).putInt("y", layout.y).apply()
+                    }
+                    true
+                }
+                else -> false
+            }
         }
 
         try {
