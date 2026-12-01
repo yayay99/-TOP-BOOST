@@ -152,19 +152,18 @@ class FloatingPanelService : Service() {
     private fun showCrosshair() {
         if (crosshairView != null || !gameForeground || !Settings.canDrawOverlays(this)) return
         val view = CrosshairOverlayView(this)
-        val metrics = android.util.DisplayMetrics()
-        @Suppress("DEPRECATION")
-        windowManager.defaultDisplay.getRealMetrics(metrics)
+        // Use the full overlay window bounds and draw at its exact midpoint.
+        // Avoid getRealMetrics dimensions, which can be offset by system bars/cutouts.
         val params = WindowManager.LayoutParams(
-            metrics.widthPixels,
-            metrics.heightPixels,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.START
+            gravity = Gravity.FILL
             x = 0
             y = 0
         }
