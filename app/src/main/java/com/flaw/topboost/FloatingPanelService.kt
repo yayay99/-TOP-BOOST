@@ -2,6 +2,11 @@ package com.flaw.topboost
 
 import android.app.AppOpsManager
 import android.app.Service
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.pm.ServiceInfo
+import android.os.Build
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
@@ -387,6 +392,36 @@ class FloatingPanelService : Service() {
         crosshairView = null
     }
 
+    private fun startPanelForeground() {
+        val channelId = "top_boost_panel"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = getSystemService(NotificationManager::class.java)
+            val channel = NotificationChannel(
+                channelId, "Panel TOP BOOST", NotificationManager.IMPORTANCE_LOW
+            ).apply { description = "Menjaga panel otomatis TOP BOOST tetap aktif saat bermain." }
+            manager.createNotificationChannel(channel)
+        }
+        val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, channelId)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+        }.setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentTitle("TOP BOOST aktif")
+            .setContentText("Panel otomatis sedang memantau Free Fire.")
+            .setOngoing(true)
+            .build()
+
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(
+                1001, notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+        } else {
+            startForeground(1001, notification)
+        }
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -397,6 +432,7 @@ class FloatingPanelService : Service() {
                 stopSelf(startId)
                 START_NOT_STICKY
             } else {
+                startPanelForeground()
                 if (panel == null) showPanel()
                 if (panel == null) {
                     Toast.makeText(this, "Panel tidak dapat dibuat. Periksa izin tampil di atas aplikasi.", Toast.LENGTH_LONG).show()
@@ -946,6 +982,7 @@ class FloatingPanelService : Service() {
         panel = null
         floatingBubble?.let { try { windowManager.removeView(it) } catch (_: Exception) { } }
         floatingBubble = null
+        stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
 }
