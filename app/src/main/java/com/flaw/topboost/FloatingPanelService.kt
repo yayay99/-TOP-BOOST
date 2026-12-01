@@ -288,8 +288,6 @@ class FloatingPanelService : Service() {
                 setOnClickListener {
                     crosshairStyle=index; crosshairPrefs.edit().putInt("style",index).apply()
                     crosshairView?.invalidate()
-                    for(n in 0 until styles.childCount) (styles.getChildAt(n) as TextView).setBackgroundColor(Color.TRANSPARENT)
-                    b.background=GradientDrawable().apply { setColor(Color.rgb(91,48,139)); cornerRadius=dpMacro(7).toFloat() }
                 }
             }
             styles.addView(b,LinearLayout.LayoutParams(0,dpMacro(30),1f).apply { if(index>0) leftMargin=dpMacro(3) })
