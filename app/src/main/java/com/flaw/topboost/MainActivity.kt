@@ -149,15 +149,30 @@ private fun TopBoostApp(activity: ComponentActivity) {
                 }
                 Spacer(Modifier.height(14.dp))
                 OutlinedButton(onClick = {
-                    if (!Settings.canDrawOverlays(activity)) {
-                        activity.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + activity.packageName)))
-                        message = "Izinkan TOP BOOST tampil di atas aplikasi lain, lalu tekan tombol ini lagi."
-                    } else if (!hasUsageAccess(activity)) {
-                        activity.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                        message = "Aktifkan akses penggunaan untuk TOP BOOST, lalu kembali dan tekan tombol ini lagi."
-                    } else {
-                        activity.startService(Intent(activity, FloatingPanelService::class.java))
-                        message = "Panel siap muncul saat Free Fire dibuka dan tersembunyi saat game ditutup."
+                    try {
+                        when {
+                            !Settings.canDrawOverlays(activity) -> {
+                                message = "LANGKAH 1/2: Izinkan TOP BOOST tampil di atas aplikasi lain. Setelah kembali, tekan AKTIFKAN lagi."
+                                val permissionIntent = Intent(
+                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:" + activity.packageName)
+                                )
+                                activity.startActivity(permissionIntent)
+                            }
+                            !hasUsageAccess(activity) -> {
+                                message = "LANGKAH 2/2: Cari TOP BOOST di Akses penggunaan aplikasi, lalu izinkan. Kembali dan tekan AKTIFKAN lagi."
+                                activity.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                            }
+                            else -> {
+                                val serviceIntent = Intent(activity, FloatingPanelService::class.java)
+                                activity.startService(serviceIntent)
+                                message = "PANEL AKTIF. Sekarang buka Free Fire; panel akan muncul otomatis."
+                                android.widget.Toast.makeText(activity, "TOP BOOST: layanan panel dijalankan.", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    } catch (e: Exception) {
+                        message = "Gagal mengaktifkan panel: ${e.javaClass.simpleName}. Periksa izin lalu coba lagi."
+                        android.widget.Toast.makeText(activity, message, android.widget.Toast.LENGTH_LONG).show()
                     }
                 }, modifier = Modifier.fillMaxWidth().height(50.dp), border = BorderStroke(1.dp, Purple),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White), shape = RoundedCornerShape(14.dp)) {
