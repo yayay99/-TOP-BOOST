@@ -437,17 +437,17 @@ class FloatingPanelService : Service() {
             if (macroViews.isEmpty()) addMacroMarker()
             showMacroControls()
             if (gameForeground) showMacroMarkers()
-            Toast.makeText(this, "Macro aktif. Geser bulatan ke posisi target; ketuk bulatan untuk menjalankan 5 tap.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Repeat Tap aktif. Geser bulatan ke posisi target; tahan untuk mengulang tap, lepaskan untuk berhenti.", Toast.LENGTH_LONG).show()
         } else {
             hideMacroMarkers()
             macroControls?.visibility = View.GONE
-            Toast.makeText(this, "Macro dimatikan.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Repeat Tap dimatikan.", Toast.LENGTH_SHORT).show()
         }
     }
 
     private fun addMacroMarker() {
         if (macroViews.size >= 3) {
-            Toast.makeText(this, "Maksimal 3 bulatan Macro.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Maksimal 3 titik Repeat Tap.", Toast.LENGTH_SHORT).show()
             return
         }
         val index = macroViews.size
@@ -530,7 +530,7 @@ class FloatingPanelService : Service() {
                     } else {
                         val macro = MacroAccessibilityService.active
                         if (macro == null) {
-                            Toast.makeText(this, "Aktifkan izin Aksesibilitas TOP BOOST untuk menjalankan Macro.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this, "Aktifkan izin Aksesibilitas TOP BOOST untuk menjalankan Repeat Tap.", Toast.LENGTH_LONG).show()
                             try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
                         } else {
                             macro.runMacro(lp.x + lp.width / 2f, lp.y + lp.height / 2f, macroIntervalMs)
@@ -596,7 +596,7 @@ class FloatingPanelService : Service() {
             setOnClickListener { onClick() }
         }
         top.addView(TextView(this).apply {
-            text = "MACRO  ${macroViews.size}/3"; setTextColor(Color.WHITE)
+            text = "REPEAT TAP  ${macroViews.size}/3"; setTextColor(Color.WHITE)
             textSize = 11f; typeface = Typeface.DEFAULT_BOLD
         }, LinearLayout.LayoutParams(0, dpMacro(34), 1f))
         top.addView(smallButton("＋ BULATAN") { addMacroMarker() })
@@ -737,7 +737,7 @@ class FloatingPanelService : Service() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(5), 0, 0)
         }
-        val macroButton = action("◎ MACRO") { toggleMacro() }
+        val macroButton = action("◎ REPEAT TAP") { toggleMacro() }
         macroRow.addView(macroButton, LinearLayout.LayoutParams(dp(92), dp(34)))
         macroRow.addView(TextView(this).apply {
             text = "TAHAN UNTUK ULANG • LEPAS UNTUK STOP"
