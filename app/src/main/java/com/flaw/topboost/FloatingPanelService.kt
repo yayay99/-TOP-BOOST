@@ -15,6 +15,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.util.Log
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
@@ -56,9 +57,17 @@ class FloatingPanelService : Service() {
 
     private val monitor = object : Runnable {
         override fun run() {
-            updateGameState()
-            // Poll less often while gaming to reduce TOP BOOST's own CPU wakeups.
-            handler.postDelayed(this, if (gameForeground) 10000L else 6000L)
+            try {
+                updateGameState()
+            } catch (e: Exception) {
+                // A UsageStats/overlay error must not crash the whole TOP BOOST process.
+                Log.e("TOP-BOOST", "Panel monitor failed; will retry", e)
+            } finally {
+                if (!isDestroyed) {
+                    handler.removeCallbacks(this)
+                    handler.postDelayed(this, if (gameForeground) 10000L else 6000L)
+                }
+            }
         }
     }
 
@@ -380,16 +389,30 @@ class FloatingPanelService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (!Settings.canDrawOverlays(this) || !hasUsageAccess()) {
-            Toast.makeText(this, "Izinkan overlay dan akses penggunaan aplikasi untuk TOP BOOST.", Toast.LENGTH_LONG).show()
-            stopSelf()
-            return START_NOT_STICKY
+        return try {
+            if (!Settings.canDrawOverlays(this) || !hasUsageAccess()) {
+                Toast.makeText(this, "Izinkan overlay dan akses penggunaan aplikasi untuk TOP BOOST.", Toast.LENGTH_LONG).show()
+                stopSelf(startId)
+                START_NOT_STICKY
+            } else {
+                if (panel == null) showPanel()
+                if (panel == null) {
+                    Toast.makeText(this, "Panel tidak dapat dibuat. Periksa izin tampil di atas aplikasi.", Toast.LENGTH_LONG).show()
+                    stopSelf(startId)
+                    START_NOT_STICKY
+                } else {
+                    if (lastQueryTime == 0L) lastQueryTime = System.currentTimeMillis() - 15_000L
+                    handler.removeCallbacks(monitor)
+                    handler.post(monitor)
+                    START_NOT_STICKY
+                }
+            }
+        } catch (e: Exception) {
+            Log.e("TOP-BOOST", "Unable to start floating panel service", e)
+            Toast.makeText(this, "Layanan panel gagal: " + e.javaClass.simpleName, Toast.LENGTH_LONG).show()
+            stopSelf(startId)
+            START_NOT_STICKY
         }
-        if (panel == null) showPanel()
-        if (lastQueryTime == 0L) lastQueryTime = System.currentTimeMillis() - 15_000L
-        handler.removeCallbacks(monitor)
-        handler.post(monitor)
-        return START_NOT_STICKY
     }
 
     private fun hasUsageAccess(): Boolean {
