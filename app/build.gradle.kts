@@ -10,29 +10,14 @@ android {
         applicationId = "com.flaw.topboost"
         minSdk = 30
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.0.8"
+        versionCode = 10
+        versionName = "1.0.9"
+        buildConfigField("boolean", "IS_OWNER", "false")
+        resValue("string", "app_name", "TOP BOOST")
     }
     buildFeatures {
         compose = true
         buildConfig = true
-    }
-    flavorDimensions += "edition"
-    productFlavors {
-        create("owner") {
-            dimension = "edition"
-            applicationIdSuffix = ".owner"
-            versionNameSuffix = "-OWNER"
-            buildConfigField("boolean", "IS_OWNER", "true")
-            resValue("string", "app_name", "TOP BOOST OWNER")
-        }
-        create("public") {
-            dimension = "edition"
-            applicationIdSuffix = ".public"
-            versionNameSuffix = "-PUBLIC"
-            buildConfigField("boolean", "IS_OWNER", "false")
-            resValue("string", "app_name", "TOP BOOST PUBLIC")
-        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
