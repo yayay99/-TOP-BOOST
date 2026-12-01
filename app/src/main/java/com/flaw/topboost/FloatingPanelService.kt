@@ -47,6 +47,13 @@ class FloatingPanelService : Service() {
     private var pingValueView: TextView? = null
     private val pingExecutor = Executors.newSingleThreadExecutor()
     private val handler = Handler(Looper.getMainLooper())
+    private val macroViews = mutableListOf<TextView>()
+    private val macroLayouts = mutableListOf<WindowManager.LayoutParams>()
+    private var macroControls: LinearLayout? = null
+    private var macroEnabled = false
+    private var macroIntervalMs = 180L
+    private var macroSizeDp = 48
+
 
     private val monitor = object : Runnable {
         override fun run() {
@@ -245,10 +252,13 @@ class FloatingPanelService : Service() {
             if (currentPanel.visibility != panelVisibility) currentPanel.visibility = panelVisibility
         }
         if (gameForeground) {
+            if (macroEnabled) showMacroMarkers()
             if (crosshairEnabled) showCrosshair()
             if (!boostEnabled && !handler.hasCallbacks(pingMonitor)) handler.post(pingMonitor)
             if (boostEnabled) pingValueView?.text = "OPTIMASI GAME • AKTIF"
         } else {
+            hideMacroMarkers()
+            macroControls?.visibility = View.GONE
             hideCrosshair()
             hideFireDragGuide()
             handler.removeCallbacks(pingMonitor)
@@ -259,6 +269,210 @@ class FloatingPanelService : Service() {
                 (panel?.findViewWithTag<Button>("top_boost_button"))?.text = "⚡ BOOST"
             }
         }
+    }
+
+
+    private fun toggleMacro() {
+        macroEnabled = !macroEnabled
+        if (macroEnabled) {
+            if (macroViews.isEmpty()) addMacroMarker()
+            showMacroControls()
+            if (gameForeground) showMacroMarkers()
+            Toast.makeText(this, "Macro aktif. Geser bulatan ke posisi target; ketuk bulatan untuk menjalankan 5 tap.", Toast.LENGTH_LONG).show()
+        } else {
+            hideMacroMarkers()
+            macroControls?.visibility = View.GONE
+            Toast.makeText(this, "Macro dimatikan.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun addMacroMarker() {
+        if (macroViews.size >= 3) {
+            Toast.makeText(this, "Maksimal 3 bulatan Macro.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val index = macroViews.size
+        val prefs = getSharedPreferences("macro_positions", MODE_PRIVATE)
+        val width = resources.displayMetrics.widthPixels
+        val height = resources.displayMetrics.heightPixels
+        val x = prefs.getInt("x_$index", (width * (0.38f + index * 0.12f)).toInt())
+        val y = prefs.getInt("y_$index", (height * 0.55f).toInt())
+        val marker = TextView(this).apply {
+            text = "M${index + 1}"
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.argb(235, 78, 35, 125))
+                setStroke(dpMacro(2), Color.rgb(190, 135, 255))
+            }
+            elevation = dpMacro(8).toFloat()
+            visibility = View.GONE
+        }
+        val lp = WindowManager.LayoutParams(
+            dpMacro(macroSizeDp), dpMacro(macroSizeDp),
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            this.x = x.coerceIn(0, (width - dpMacro(macroSizeDp)).coerceAtLeast(0))
+            this.y = y.coerceIn(0, (height - dpMacro(macroSizeDp)).coerceAtLeast(0))
+        }
+        var downX = 0f
+        var downY = 0f
+        var startX = 0
+        var startY = 0
+        var moved = false
+        marker.setOnTouchListener { view, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX; downY = event.rawY
+                    startX = lp.x; startY = lp.y; moved = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - downX
+                    val dy = event.rawY - downY
+                    if (kotlin.math.abs(dx) > dpMacro(5) || kotlin.math.abs(dy) > dpMacro(5)) moved = true
+                    if (moved) {
+                        lp.x = (startX + dx).toInt().coerceIn(0, (width - lp.width).coerceAtLeast(0))
+                        lp.y = (startY + dy).toInt().coerceIn(0, (height - lp.height).coerceAtLeast(0))
+                        try { windowManager.updateViewLayout(view, lp) } catch (_: Exception) { }
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (moved) {
+                        prefs.edit().putInt("x_$index", lp.x).putInt("y_$index", lp.y).apply()
+                    } else {
+                        val macro = MacroAccessibilityService.active
+                        if (macro == null) {
+                            Toast.makeText(this, "Aktifkan izin Aksesibilitas TOP BOOST untuk menjalankan Macro.", Toast.LENGTH_LONG).show()
+                            try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
+                        } else {
+                            view.visibility = View.INVISIBLE
+                            macro.runMacro(lp.x + lp.width / 2f, lp.y + lp.height / 2f, macroIntervalMs)
+                            handler.postDelayed({ if (macroEnabled && gameForeground) view.visibility = View.VISIBLE }, macroIntervalMs * 5L + 700L)
+                        }
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+        macroViews.add(marker)
+        macroLayouts.add(lp)
+        if (macroEnabled && gameForeground) {
+            try { windowManager.addView(marker, lp); marker.visibility = View.VISIBLE } catch (_: Exception) { }
+        }
+    }
+
+    private fun dpMacro(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun showMacroMarkers() {
+        if (!macroEnabled || !::windowManager.isInitialized) return
+        macroViews.forEachIndexed { index, view ->
+            if (view.parent == null) {
+                try {
+                    windowManager.addView(view, macroLayouts[index])
+                    view.visibility = View.VISIBLE
+                } catch (_: Exception) { }
+            } else view.visibility = View.VISIBLE
+        }
+    }
+
+    private fun hideMacroMarkers() {
+        macroViews.forEach { view ->
+            if (view.parent != null) {
+                try { windowManager.removeView(view) } catch (_: Exception) { }
+            }
+        }
+    }
+
+    private fun showMacroControls() {
+        if (macroControls != null) {
+            macroControls?.visibility = View.VISIBLE
+            return
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dpMacro(10), dpMacro(8), dpMacro(10), dpMacro(8))
+            background = GradientDrawable().apply {
+                setColor(Color.argb(245, 16, 13, 25))
+                cornerRadius = dpMacro(14).toFloat()
+                setStroke(dpMacro(1), Color.rgb(145, 85, 220))
+            }
+        }
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        fun smallButton(label: String, onClick: () -> Unit) = TextView(this).apply {
+            text = label; gravity = Gravity.CENTER; textSize = 10f
+            typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(55, 38, 76)); cornerRadius = dpMacro(8).toFloat()
+                setStroke(dpMacro(1), Color.rgb(115, 76, 155))
+            }
+            setPadding(dpMacro(9), dpMacro(7), dpMacro(9), dpMacro(7))
+            setOnClickListener { onClick() }
+        }
+        top.addView(TextView(this).apply {
+            text = "MACRO  ${macroViews.size}/3"; setTextColor(Color.WHITE)
+            textSize = 11f; typeface = Typeface.DEFAULT_BOLD
+        }, LinearLayout.LayoutParams(0, dpMacro(34), 1f))
+        top.addView(smallButton("＋ BULATAN") { addMacroMarker() })
+        top.addView(smallButton("×") { toggleMacro() }.apply { setPadding(dpMacro(12), dpMacro(7), dpMacro(12), dpMacro(7)) },
+            LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dpMacro(5) })
+        box.addView(top)
+        val speedLabel = TextView(this).apply {
+            text = "KECEPATAN MACRO  •  ${macroIntervalMs} ms"
+            setTextColor(Color.rgb(205, 170, 255)); textSize = 10f
+            setPadding(0, dpMacro(5), 0, 0)
+        }
+        box.addView(speedLabel)
+        val speed = SeekBar(this).apply {
+            max = 100
+            progress = ((500L - macroIntervalMs) * 100L / 455L).toInt().coerceIn(0, 100)
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(165, 95, 245))
+            thumbTintList = android.content.res.ColorStateList.valueOf(Color.rgb(210, 175, 255))
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    macroIntervalMs = (500L - progress * 4.55).toLong().coerceIn(45L, 500L)
+                    speedLabel.text = "KECEPATAN MACRO  •  ${macroIntervalMs} ms"
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+            })
+        }
+        box.addView(speed)
+        val sizeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        sizeRow.addView(TextView(this).apply {
+            text = "UKURAN BULATAN"; setTextColor(Color.WHITE); textSize = 10f
+        }, LinearLayout.LayoutParams(0, dpMacro(34), 1f))
+        sizeRow.addView(smallButton("−") { resizeMacroMarkers(-4) })
+        sizeRow.addView(smallButton("+") { resizeMacroMarkers(4) }.apply { }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dpMacro(5) })
+        box.addView(sizeRow)
+        val params = WindowManager.LayoutParams(
+            dpMacro(250), WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = dpMacro(112) }
+        try {
+            windowManager.addView(box, params)
+            macroControls = box
+        } catch (_: Exception) { }
+    }
+
+    private fun resizeMacroMarkers(delta: Int) {
+        macroSizeDp = (macroSizeDp + delta).coerceIn(32, 76)
+        macroViews.forEachIndexed { index, view ->
+            val lp = macroLayouts[index]
+            lp.width = dpMacro(macroSizeDp); lp.height = dpMacro(macroSizeDp)
+            try { if (view.parent != null) windowManager.updateViewLayout(view, lp) } catch (_: Exception) { }
+        }
+        getSharedPreferences("macro_positions", MODE_PRIVATE).edit().putInt("size", macroSizeDp).apply()
     }
 
     private fun showPanel() {
@@ -343,6 +557,21 @@ class FloatingPanelService : Service() {
         }
         controls.addView(close, LinearLayout.LayoutParams(dp(34), dp(40)))
         root.addView(controls)
+
+        val macroRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(5), 0, 0)
+        }
+        val macroButton = action("◎ MACRO") { toggleMacro() }
+        macroRow.addView(macroButton, LinearLayout.LayoutParams(dp(92), dp(34)))
+        macroRow.addView(TextView(this).apply {
+            text = "3 ZONA • TAP BERULANG"
+            setTextColor(Color.rgb(205, 170, 255))
+            textSize = 9f
+            setPadding(dp(8), 0, 0, 0)
+        })
+        root.addView(macroRow)
 
         pingValueView = TextView(this).apply {
             text = "PING INTERNET • menunggu game"
@@ -437,6 +666,9 @@ class FloatingPanelService : Service() {
     override fun onDestroy() {
         handler.removeCallbacks(monitor)
         handler.removeCallbacks(pingMonitor)
+        hideMacroMarkers()
+        macroControls?.let { try { windowManager.removeView(it) } catch (_: Exception) { } }
+        macroControls = null
         hideCrosshair()
         hideFireDragGuide()
         pingExecutor.shutdownNow()
