@@ -259,17 +259,10 @@ class FloatingPanelService : Service() {
             setPadding(0, dpMacro(5), 0, 0)
         }
         box.addView(note)
-        val params = WindowManager.LayoutParams(
-            dpMacro(244), WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = dpMacro(112)
-        }
+        // Keep Fire Drag settings inside the floating TOP BOOST panel,
+        // directly below its main controls (not as a separate overlay window).
         try {
-            windowManager.addView(box, params)
+            panel?.addView(box, 1)
             fireDragControls = box
         } catch (_: Exception) { }
     }
@@ -786,7 +779,7 @@ class FloatingPanelService : Service() {
         hideMacroMarkers()
         macroControls?.let { try { windowManager.removeView(it) } catch (_: Exception) { } }
         macroControls = null
-        fireDragControls?.let { try { windowManager.removeView(it) } catch (_: Exception) { } }
+        fireDragControls?.let { view -> try { (view.parent as? LinearLayout)?.removeView(view) } catch (_: Exception) { } }
         fireDragControls = null
         hideCrosshair()
         hideFireDragGuide()
