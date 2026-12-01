@@ -294,42 +294,104 @@ private fun IosTabBar(selected: String, onSelect: (String) -> Unit, modifier: Mo
 
 @Composable
 private fun SensitivityScreen() {
-    var general by remember { mutableFloatStateOf(85f) }
-    var redDot by remember { mutableFloatStateOf(78f) }
-    var scope2x by remember { mutableFloatStateOf(72f) }
-    var scope4x by remember { mutableFloatStateOf(65f) }
-    var sniper by remember { mutableFloatStateOf(50f) }
+    var general by remember { mutableFloatStateOf(96f) }
+    var redDot by remember { mutableFloatStateOf(92f) }
+    var scope2x by remember { mutableFloatStateOf(86f) }
+    var scope4x by remember { mutableFloatStateOf(78f) }
+    var sniper by remember { mutableFloatStateOf(52f) }
+    var freeLook by remember { mutableFloatStateOf(75f) }
+
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, top = 28.dp, end = 20.dp, bottom = 112.dp)
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(start = 20.dp, top = 26.dp, end = 20.dp, bottom = 112.dp)
     ) {
-        Text("SENSIVITAS", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
-        Text("Atur rekomendasi sensitivitas Free Fire", color = Muted, fontSize = 12.sp)
-        Spacer(Modifier.height(22.dp))
-        SensitivitySlider("Lihat Sekeliling", general) { general = it }
-        SensitivitySlider("Red Dot", redDot) { redDot = it }
-        SensitivitySlider("Scope 2x", scope2x) { scope2x = it }
-        SensitivitySlider("Scope 4x", scope4x) { scope4x = it }
-        SensitivitySlider("AWM / Sniper", sniper) { sniper = it }
-        Spacer(Modifier.height(12.dp))
-        Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {
-            Text(
-                "Nilai di sini adalah rekomendasi/catatan untuk kamu sesuaikan manual di pengaturan Free Fire. TOP BOOST tidak mengubah sensitivitas game secara otomatis.",
-                color = Muted, fontSize = 11.sp, lineHeight = 16.sp, modifier = Modifier.padding(15.dp)
-            )
+        Text("SENSITIVITAS", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
+        Text("Pengaturan universal untuk Free Fire", color = Muted, fontSize = 12.sp)
+        Spacer(Modifier.height(18.dp))
+
+        Surface(
+            color = Color(0xFF21172F),
+            shape = RoundedCornerShape(22.dp),
+            border = BorderStroke(1.dp, Purple.copy(alpha = 0.55f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(18.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(color = Purple.copy(alpha = 0.18f), shape = RoundedCornerShape(12.dp)) {
+                        Icon(Icons.Default.Tune, null, tint = Purple, modifier = Modifier.padding(10.dp).size(22.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("SENSI UNIVERSAL", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black)
+                        Text("Satu pengaturan • semua senjata", color = Muted, fontSize = 11.sp)
+                    }
+                }
+                Spacer(Modifier.height(15.dp))
+                Text(
+                    "Atur nilai sensitivitas sesuai kenyamanan bermain. Pengaturan ini ditujukan untuk semua senjata, tanpa pilihan senjata dan tanpa fitur Drag Aim.",
+                    color = Color(0xFFD4C9E2), fontSize = 11.sp, lineHeight = 16.sp
+                )
+            }
+        }
+
+        Spacer(Modifier.height(20.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("KONTROL SENSITIVITAS", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Text("0 – 100", color = Purple, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(10.dp))
+
+        SensitivitySlider("Umum", "Kamera dan pergerakan bidikan", general) { general = it }
+        SensitivitySlider("Red Dot", "Bidikan tanpa scope", redDot) { redDot = it }
+        SensitivitySlider("Scope 2x", "Bidikan pembesaran 2x", scope2x) { scope2x = it }
+        SensitivitySlider("Scope 4x", "Bidikan pembesaran 4x", scope4x) { scope4x = it }
+        SensitivitySlider("AWM / Sniper", "Bidikan jarak jauh", sniper) { sniper = it }
+        SensitivitySlider("Lihat Sekeliling", "Kecepatan melihat area sekitar", freeLook) { freeLook = it }
+
+        Spacer(Modifier.height(4.dp))
+        Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(15.dp), verticalAlignment = Alignment.Top) {
+                Icon(Icons.Default.Info, null, tint = Purple, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    "Nilai ini adalah rekomendasi yang bisa kamu salin ke pengaturan sensitivitas Free Fire secara manual. TOP BOOST tidak dapat mengubah pengaturan internal game secara langsung.",
+                    color = Muted, fontSize = 11.sp, lineHeight = 16.sp
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun SensitivitySlider(label: String, value: Float, onValue: (Float) -> Unit) {
-    Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-        Column(Modifier.padding(16.dp)) {
+private fun SensitivitySlider(label: String, description: String, value: Float, onValue: (Float) -> Unit) {
+    Surface(
+        color = Panel,
+        shape = RoundedCornerShape(17.dp),
+        modifier = Modifier.fillMaxWidth().padding(bottom = 11.dp)
+    ) {
+        Column(Modifier.padding(horizontal = 15.dp, vertical = 13.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(label, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                Text(value.toInt().toString(), color = Purple, fontWeight = FontWeight.Bold)
+                Column(Modifier.weight(1f)) {
+                    Text(label, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text(description, color = Muted, fontSize = 10.sp)
+                }
+                Surface(color = Purple.copy(alpha = 0.16f), shape = RoundedCornerShape(9.dp)) {
+                    Text(value.toInt().toString(), color = Color(0xFFCBAAFF),
+                        fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp))
+                }
             }
-            Slider(value = value, onValueChange = onValue, valueRange = 0f..100f,
-                colors = SliderDefaults.colors(thumbColor = Purple, activeTrackColor = Purple))
+            Slider(
+                value = value,
+                onValueChange = onValue,
+                valueRange = 0f..100f,
+                colors = SliderDefaults.colors(
+                    thumbColor = Color.White,
+                    activeTrackColor = Purple,
+                    inactiveTrackColor = Color(0xFF40364D)
+                )
+            )
         }
     }
 }
