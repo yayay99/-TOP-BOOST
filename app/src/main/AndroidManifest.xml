@@ -2,6 +2,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
     <queries>
         <package android:name="com.dts.freefireth" />
@@ -9,7 +12,14 @@
     </queries>
     <application android:allowBackup="false" android:label="@string/app_name"
         android:theme="@android:style/Theme.Material.NoActionBar" android:usesCleartextTraffic="false">
-        <service android:name=".FloatingPanelService" android:exported="false" />
+        <service
+            android:name=".FloatingPanelService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Displays the user-enabled floating game control panel." />
+        </service>
         <service
             android:name=".MacroAccessibilityService"
             android:label="TOP BOOST Macro"
