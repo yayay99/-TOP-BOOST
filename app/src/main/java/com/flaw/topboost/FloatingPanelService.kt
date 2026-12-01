@@ -287,7 +287,7 @@ class FloatingPanelService : Service() {
                 isAllCaps = false
                 textSize = 10f
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                setOnClickListener(action)
+                setOnClickListener { action() }
             }
         }
         crosshairOptions.addView(crosshairOption("BENTUK") {
