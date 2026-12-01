@@ -410,10 +410,36 @@ private fun SensitivitySlider(label: String, description: String, value: Float, 
 
 @Composable
 private fun ProfileScreen(activity: ComponentActivity) {
+    val deviceBrand = remember { Build.MANUFACTURER.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() } }
+    val deviceModel = remember { Build.MODEL }
+    val deviceName = remember { "$deviceBrand $deviceModel".trim() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, top = 28.dp, end = 20.dp, bottom = 112.dp)) {
         Text("PROFIL", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
-        Text("Informasi aplikasi dan perangkat", color = Muted, fontSize = 12.sp)
+        Text("Informasi akun, aplikasi dan perangkat", color = Muted, fontSize = 12.sp)
         Spacer(Modifier.height(22.dp))
+        Surface(
+            color = Color(0xFF21172F),
+            shape = RoundedCornerShape(20.dp),
+            border = BorderStroke(1.dp, Purple.copy(alpha = 0.65f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(18.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("WALL OWNER", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black)
+                    Spacer(Modifier.width(8.dp))
+                    Text("✓", color = Color(0xFF55D98A), fontSize = 18.sp, fontWeight = FontWeight.Black)
+                }
+                Spacer(Modifier.height(5.dp))
+                Text("PREM -001", color = Color(0xFFCBAAFF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(15.dp))
+                HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+                Spacer(Modifier.height(12.dp))
+                Text("DEVICE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
+                Text(deviceName, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        Spacer(Modifier.height(14.dp))
         Surface(color = Panel, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(18.dp)) {
                 Text("TOP BOOST", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
