@@ -321,7 +321,7 @@ private fun SensitivityScreen() {
         Text("Profil perangkat untuk Free Fire", color = Muted, fontSize = 12.sp)
         Spacer(Modifier.height(18.dp))
 
-        Surface(
+        if (BuildConfig.IS_OWNER) Surface(
             color = Color(0xFF21172F),
             shape = RoundedCornerShape(22.dp),
             border = BorderStroke(1.dp, Purple.copy(alpha = 0.55f)),
@@ -438,7 +438,7 @@ private fun ProfileScreen(activity: ComponentActivity) {
                 Text("PROFIL", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
                 Text("Informasi akun, aplikasi dan perangkat", color = Muted, fontSize = 12.sp)
             }
-            Box {
+            if (BuildConfig.IS_OWNER) Box {
                 IconButton(onClick = { menuExpanded = true }) {
                     Text("⋮", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 }
@@ -485,6 +485,18 @@ private fun ProfileScreen(activity: ComponentActivity) {
                 Text(deviceName, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         }
+        if (!BuildConfig.IS_OWNER) {
+            Surface(color = Color(0xFF21172F), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(18.dp)) {
+                    Text("WALL USER", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black)
+                    Text("WALL USER -002", color = Color(0xFFCBAAFF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(10.dp))
+                    Text("DEVICE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(deviceName, color = Color.White, fontSize = 14.sp)
+                }
+            }
+        }
+        if (BuildConfig.IS_OWNER) {
         Spacer(Modifier.height(18.dp))
         Text("PENGGUNA TERDAFTAR DI PERANGKAT INI", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
@@ -517,6 +529,7 @@ private fun ProfileScreen(activity: ComponentActivity) {
         if (message.isNotBlank()) {
             Text(message, color = Color(0xFFFFC56B), fontSize = 11.sp)
         }
+        }
         Spacer(Modifier.height(14.dp))
         Surface(color = Panel, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(18.dp)) {
@@ -536,7 +549,7 @@ private fun ProfileScreen(activity: ComponentActivity) {
         }
     }
 
-    if (showManageDialog) {
+    if (BuildConfig.IS_OWNER && showManageDialog) {
         AlertDialog(
             onDismissRequest = { showManageDialog = false },
             title = { Text("KELOLA PENGGUNA") },
