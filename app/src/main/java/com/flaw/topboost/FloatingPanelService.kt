@@ -11,6 +11,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -32,6 +33,7 @@ import java.util.concurrent.Executors
 class FloatingPanelService : Service() {
     private lateinit var windowManager: WindowManager
     private var panel: LinearLayout? = null
+    private var floatingBubble: TextView? = null
     private var expanded = false
     private var boostEnabled = false
     private var gameForeground = false
@@ -184,8 +186,12 @@ class FloatingPanelService : Service() {
         }
         lastQueryTime = now
         val desiredVisibility = if (gameForeground) View.VISIBLE else View.GONE
+        floatingBubble?.let { bubble ->
+            if (bubble.visibility != desiredVisibility) bubble.visibility = desiredVisibility
+        }
         panel?.let { currentPanel ->
-            if (currentPanel.visibility != desiredVisibility) currentPanel.visibility = desiredVisibility
+            val panelVisibility = if (gameForeground && expanded) View.VISIBLE else View.GONE
+            if (currentPanel.visibility != panelVisibility) currentPanel.visibility = panelVisibility
         }
         if (gameForeground) {
             if (crosshairEnabled) showCrosshair()
@@ -205,7 +211,6 @@ class FloatingPanelService : Service() {
 
     private fun showPanel() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
-        val prefs = getSharedPreferences("fire_drag_settings", Context.MODE_PRIVATE)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(6, 5, 6, 5)
@@ -328,71 +333,6 @@ class FloatingPanelService : Service() {
         body.addView(crosshairSizeLabel)
         body.addView(crosshairSizeSlider)
 
-        val fireTitle = TextView(this).apply {
-            text = "FIRE DRAG ASSIST"
-            setTextColor(Color.rgb(205, 170, 255))
-            textSize = 13f
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(4, 12, 4, 2)
-        }
-        body.addView(fireTitle)
-
-        val dragValue = TextView(this).apply {
-            setTextColor(Color.WHITE)
-            textSize = 12f
-        }
-        body.addView(dragValue)
-
-        val dragSlider = SeekBar(this).apply {
-            max = 100
-            progress = prefs.getInt("drag_level", 50).coerceIn(1, 100)
-        }
-        fun updateDragLabel(value: Int) {
-            dragValue.text = "Sensitivitas drag: $value / 100"
-        }
-        updateDragLabel(dragSlider.progress)
-        dragSlider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                val value = progress.coerceAtLeast(1)
-                updateDragLabel(value)
-                if (fromUser) prefs.edit().putInt("drag_level", value).apply()
-            }
-            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
-            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
-        })
-        body.addView(dragSlider)
-
-        val presets = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            weightSum = 3f
-        }
-        fun presetButton(label: String, value: Int): Button {
-            return Button(this).apply {
-                text = label
-                isAllCaps = false
-                textSize = 10f
-                setPadding(2, 2, 2, 2)
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                setOnClickListener {
-                    dragSlider.progress = value
-                    prefs.edit().putInt("drag_level", value).putString("drag_profile", label).apply()
-                    Toast.makeText(this@FloatingPanelService, "Profil $label dipilih", Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
-        presets.addView(presetButton("SMOOTH", 35))
-        presets.addView(presetButton("BALANCED", 60))
-        presets.addView(presetButton("FAST", 85))
-        body.addView(presets)
-
-        val aimGuide = TextView(this).apply {
-            text = "AIM GUIDE  •  Atur sensitivitas dan tarik tombol tembak ke atas secara manual. Ini panduan kontrol, bukan auto-aim atau pengunci target."
-            setTextColor(Color.LTGRAY)
-            textSize = 11f
-            setPadding(4, 8, 4, 10)
-        }
-        body.addView(aimGuide)
-
         val openApp = Button(this).apply {
             text = "BUKA TOP BOOST"
             setOnClickListener {
@@ -482,6 +422,72 @@ class FloatingPanelService : Service() {
         try {
             windowManager.addView(root, layout)
             panel = root
+
+            // Compact draggable launcher, shown only while Free Fire is foreground.
+            val bubble = TextView(this).apply {
+                text = "✦"
+                textSize = 25f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.rgb(111, 48, 190))
+                    setStroke(2, Color.rgb(190, 135, 255))
+                }
+                elevation = 10f
+                visibility = View.GONE
+                contentDescription = "Buka menu TOP BOOST"
+            }
+            val bubbleSize = (52 * resources.displayMetrics.density).toInt()
+            val bubbleLayout = WindowManager.LayoutParams(
+                bubbleSize, bubbleSize,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.END
+                x = 14
+                y = 300
+            }
+            var touchDownX = 0f
+            var touchDownY = 0f
+            var originX = 0
+            var originY = 0
+            var dragged = false
+            bubble.setOnTouchListener { view, event ->
+                when (event.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        touchDownX = event.rawX
+                        touchDownY = event.rawY
+                        originX = bubbleLayout.x
+                        originY = bubbleLayout.y
+                        dragged = false
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = event.rawX - touchDownX
+                        val dy = event.rawY - touchDownY
+                        if (kotlin.math.abs(dx) > 6 || kotlin.math.abs(dy) > 6) dragged = true
+                        if (dragged) {
+                            bubbleLayout.x = (originX - dx).toInt()
+                            bubbleLayout.y = (originY + dy).toInt()
+                            try { windowManager.updateViewLayout(view, bubbleLayout) } catch (_: Exception) { }
+                        }
+                        true
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        if (!dragged) {
+                            expanded = !expanded
+                            root.visibility = if (expanded && gameForeground) View.VISIBLE else View.GONE
+                            body.visibility = if (expanded) View.VISIBLE else View.GONE
+                        }
+                        true
+                    }
+                    else -> false
+                }
+            }
+            windowManager.addView(bubble, bubbleLayout)
+            floatingBubble = bubble
         } catch (_: Exception) {
             stopSelf()
         }
@@ -494,6 +500,8 @@ class FloatingPanelService : Service() {
         pingExecutor.shutdownNow()
         panel?.let { try { windowManager.removeView(it) } catch (_: Exception) { } }
         panel = null
+        floatingBubble?.let { try { windowManager.removeView(it) } catch (_: Exception) { } }
+        floatingBubble = null
         super.onDestroy()
     }
 }
