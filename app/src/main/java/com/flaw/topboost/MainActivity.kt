@@ -234,7 +234,7 @@ private fun TopBoostApp(activity: ComponentActivity) {
                     }
                 }
                 Spacer(Modifier.height(22.dp))
-                Text("TOP BOOST  •  VERSION 1.0.3", color = Muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+                Text("TOP BOOST  •  VERSION 1.0.5", color = Muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
                 Spacer(Modifier.height(8.dp))
                     }
                 } else if (activeTab == "Sensivitas") {
@@ -294,19 +294,22 @@ private fun IosTabBar(selected: String, onSelect: (String) -> Unit, modifier: Mo
 
 @Composable
 private fun SensitivityScreen() {
-    var general by remember { mutableFloatStateOf(96f) }
-    var redDot by remember { mutableFloatStateOf(92f) }
-    var scope2x by remember { mutableFloatStateOf(86f) }
-    var scope4x by remember { mutableFloatStateOf(78f) }
-    var sniper by remember { mutableFloatStateOf(52f) }
-    var freeLook by remember { mutableFloatStateOf(75f) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val manufacturer = remember { Build.MANUFACTURER.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() } }
+    val model = remember { Build.MODEL }
+    var general by remember { mutableFloatStateOf(178f) }
+    var redDot by remember { mutableFloatStateOf(171f) }
+    var scope2x by remember { mutableFloatStateOf(158f) }
+    var scope4x by remember { mutableFloatStateOf(138f) }
+    var sniper by remember { mutableFloatStateOf(42f) }
+    var freeLook by remember { mutableFloatStateOf(115f) }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(start = 20.dp, top = 26.dp, end = 20.dp, bottom = 112.dp)
     ) {
-        Text("SENSITIVITAS", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
-        Text("Pengaturan universal untuk Free Fire", color = Muted, fontSize = 12.sp)
+        Text("SENSIVITAS", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
+        Text("Profil perangkat untuk Free Fire", color = Muted, fontSize = 12.sp)
         Spacer(Modifier.height(18.dp))
 
         Surface(
@@ -322,13 +325,13 @@ private fun SensitivityScreen() {
                     }
                     Spacer(Modifier.width(12.dp))
                     Column {
-                        Text("SENSI UNIVERSAL", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black)
-                        Text("Satu pengaturan • semua senjata", color = Muted, fontSize = 11.sp)
+                        Text("PERANGKAT TERDETEKSI", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Black)
+                        Text("$manufacturer • $model", color = Color(0xFFCBAAFF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
-                Spacer(Modifier.height(15.dp))
+                Spacer(Modifier.height(12.dp))
                 Text(
-                    "Atur nilai sensitivitas sesuai kenyamanan bermain. Pengaturan ini ditujukan untuk semua senjata, tanpa pilihan senjata dan tanpa fitur Drag Aim.",
+                    "Merek dan model dibaca otomatis dari Android. Nilai awal di bawah mengikuti contoh pengaturan Free Fire yang kamu kirim; sesuaikan lagi lewat pengujian saat bermain.",
                     color = Color(0xFFD4C9E2), fontSize = 11.sp, lineHeight = 16.sp
                 )
             }
@@ -336,18 +339,18 @@ private fun SensitivityScreen() {
 
         Spacer(Modifier.height(20.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("KONTROL SENSITIVITAS", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("REKOMENDASI SENSITIVITAS", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
-            Text("0 – 100", color = Purple, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("0 – 200", color = Purple, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(10.dp))
 
-        SensitivitySlider("Umum", "Kamera dan pergerakan bidikan", general) { general = it }
-        SensitivitySlider("Red Dot", "Bidikan tanpa scope", redDot) { redDot = it }
-        SensitivitySlider("Scope 2x", "Bidikan pembesaran 2x", scope2x) { scope2x = it }
-        SensitivitySlider("Scope 4x", "Bidikan pembesaran 4x", scope4x) { scope4x = it }
-        SensitivitySlider("AWM / Sniper", "Bidikan jarak jauh", sniper) { sniper = it }
-        SensitivitySlider("Lihat Sekeliling", "Kecepatan melihat area sekitar", freeLook) { freeLook = it }
+        SensitivitySlider("Lihat Sekeliling", "Rotasi kamera dan melihat area sekitar", freeLook) { freeLook = it }
+        SensitivitySlider("Red Dot Sight", "Bidikan tanpa pembesaran scope", redDot) { redDot = it }
+        SensitivitySlider("2x Scope", "Bidikan pembesaran 2x", scope2x) { scope2x = it }
+        SensitivitySlider("4x Scope", "Bidikan pembesaran 4x", scope4x) { scope4x = it }
+        SensitivitySlider("Sniper Scope", "Bidikan jarak jauh", sniper) { sniper = it }
+        SensitivitySlider("Tombol Kamera Bebas", "Kecepatan kamera bebas", general) { general = it }
 
         Spacer(Modifier.height(4.dp))
         Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
@@ -355,7 +358,7 @@ private fun SensitivityScreen() {
                 Icon(Icons.Default.Info, null, tint = Purple, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    "Nilai ini adalah rekomendasi yang bisa kamu salin ke pengaturan sensitivitas Free Fire secara manual. TOP BOOST tidak dapat mengubah pengaturan internal game secara langsung.",
+                    "Nilai merupakan titik awal dari contoh yang kamu berikan, bukan hasil kalibrasi otomatis khusus model HP. Salin secara manual ke Free Fire; TOP BOOST tidak mengubah pengaturan internal game.",
                     color = Muted, fontSize = 11.sp, lineHeight = 16.sp
                 )
             }
@@ -407,7 +410,7 @@ private fun ProfileScreen(activity: ComponentActivity) {
                 Text("TOP BOOST", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
                 Text("Gaming Toolkit", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(14.dp))
-                Text("Versi aplikasi 1.0.3", color = Muted, fontSize = 12.sp)
+                Text("Versi aplikasi 1.0.5", color = Muted, fontSize = 12.sp)
                 Text("Android 11 atau lebih baru", color = Muted, fontSize = 12.sp)
             }
         }
