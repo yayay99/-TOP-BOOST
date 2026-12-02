@@ -13,7 +13,7 @@
         <package android:name="com.dts.freefiremax" />
         <package android:name="com.mojang.minecraftpe" />
     </queries>
-    <application android:allowBackup="false" android:label="@string/app_name"
+    <application android:name=".CrashCaptureApplication" android:allowBackup="false" android:label="@string/app_name"
         android:theme="@android:style/Theme.Material.NoActionBar" android:usesCleartextTraffic="false">
         <service android:name=".FloatingPanelService" android:exported="false" />
         <service
