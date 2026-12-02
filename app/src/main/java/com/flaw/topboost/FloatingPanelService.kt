@@ -128,6 +128,8 @@ class FloatingPanelService : Service() {
     private var sensitivityY = 50
     private var sensitivityControls: LinearLayout? = null
     private val sensitivityPrefs by lazy { getSharedPreferences("sensitivity_xy", MODE_PRIVATE) }
+    private var generalControls: LinearLayout? = null
+    private var orientationLocked = false
 
     private inner class FireDragGuideOverlay(context: Context) : View(context) {
         private val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -567,6 +569,7 @@ class FloatingPanelService : Service() {
             pingValueView?.text = "MONITORING • MENUNGGU GAME"
             fireDragControls?.visibility = View.GONE
             sensitivityControls?.visibility = View.GONE
+            generalControls?.visibility = View.GONE
             if (boostEnabled) {
                 boostEnabled = false
                 (panel?.findViewWithTag<Button>("top_boost_button"))?.text = "⚡ BOOST"
@@ -794,6 +797,118 @@ class FloatingPanelService : Service() {
             try { if (view.parent != null) windowManager.updateViewLayout(view, lp) } catch (_: Exception) { }
         }
         getSharedPreferences("macro_positions", MODE_PRIVATE).edit().putInt("size", macroSizeDp).apply()
+    }
+
+    private fun showGeneralControls() {
+        generalControls?.let { it.visibility = View.VISIBLE; return }
+        if (!Settings.System.canWrite(this)) {
+            try {
+                startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:$packageName"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Exception) {
+                Toast.makeText(this, "Izinkan TOP BOOST mengubah pengaturan sistem.", Toast.LENGTH_LONG).show()
+            }
+            return
+        }
+        val audio = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dpMacro(10), dpMacro(8), dpMacro(10), dpMacro(8))
+            background = GradientDrawable().apply {
+                setColor(Color.argb(248, 16, 13, 25))
+                cornerRadius = dpMacro(14).toFloat()
+                setStroke(dpMacro(1), Color.rgb(145, 85, 220))
+            }
+        }
+        fun label(value: String) = TextView(this).apply {
+            text = value
+            textSize = 10f
+            setTextColor(Color.rgb(205, 170, 255))
+        }
+        val heading = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        heading.addView(TextView(this).apply {
+            text = "GENERAL SETTINGS"
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+        }, LinearLayout.LayoutParams(0, dpMacro(30), 1f))
+        heading.addView(TextView(this).apply {
+            text = "×"; textSize = 18f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            setOnClickListener { generalControls?.visibility = View.GONE }
+        }, LinearLayout.LayoutParams(dpMacro(30), dpMacro(30)))
+        box.addView(heading)
+
+        val brightness = Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128).coerceIn(0, 255)
+        val brightnessLabel = label("BRIGHTNESS • $brightness / 255")
+        box.addView(brightnessLabel)
+        box.addView(SeekBar(this).apply {
+            max = 255
+            progress = brightness
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(165, 95, 245))
+            thumbTintList = android.content.res.ColorStateList.valueOf(Color.rgb(210, 175, 255))
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    brightnessLabel.text = "BRIGHTNESS • $progress / 255"
+                    if (fromUser) runCatching { Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, progress) }
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+            })
+        })
+
+        val maxVolume = audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        val volume = audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
+        val volumeLabel = label("VOLUME • $volume / $maxVolume")
+        box.addView(volumeLabel)
+        box.addView(SeekBar(this).apply {
+            max = maxVolume
+            progress = volume.coerceIn(0, maxVolume)
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(165, 95, 245))
+            thumbTintList = android.content.res.ColorStateList.valueOf(Color.rgb(210, 175, 255))
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    volumeLabel.text = "VOLUME • $progress / $maxVolume"
+                    if (fromUser) runCatching { audio.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, progress, 0) }
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+            })
+        })
+        try {
+            panel?.addView(box, 1)
+            generalControls = box
+        } catch (_: Exception) { }
+    }
+
+    private fun toggleOrientationLock() {
+        if (!Settings.System.canWrite(this)) {
+            try {
+                startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:$packageName"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Exception) { }
+            Toast.makeText(this, "Izinkan TOP BOOST mengubah pengaturan sistem dahulu.", Toast.LENGTH_LONG).show()
+            return
+        }
+        orientationLocked = !orientationLocked
+        val success = runCatching {
+            if (orientationLocked) {
+                Settings.System.putInt(contentResolver, Settings.System.USER_ROTATION, 0)
+                Settings.System.putInt(contentResolver, Settings.System.ACCELEROMETER_ROTATION, 0)
+            } else {
+                Settings.System.putInt(contentResolver, Settings.System.ACCELEROMETER_ROTATION, 1)
+            }
+        }.getOrDefault(false)
+        if (!success) orientationLocked = !orientationLocked
+        Toast.makeText(
+            this,
+            if (success && orientationLocked) "Orientasi dikunci ke portrait."
+            else if (success) "Kunci orientasi dimatikan."
+            else "Perangkat menolak perubahan orientasi.",
+            Toast.LENGTH_SHORT
+        ).show()
     }
 
     private fun showSensitivityControls() {
@@ -1041,7 +1156,7 @@ class FloatingPanelService : Service() {
         val left = group()
         grid(left, listOf(
             Triple("☝", "Edit Mapping", { toggleMacro() }),
-            Triple("⚙", "Pengaturan\nUmum", { openPage(Settings.ACTION_DISPLAY_SETTINGS, "Pengaturan tidak tersedia.") }),
+            Triple("⚙", "Pengaturan\nUmum", { showGeneralControls() }),
             Triple("∿", "Monitoring\nInfo", {
                 val status = if (gameForeground) "GAME TERDETEKSI • PANEL AKTIF" else "MONITORING • MENUNGGU GAME"
                 pingValueView?.text = status
@@ -1108,7 +1223,7 @@ class FloatingPanelService : Service() {
 
         val right = group()
         grid(right, listOf(
-            Triple("🔒", "Kunci\nOrientasi", { openPage(Settings.ACTION_DISPLAY_SETTINGS, "Atur orientasi melalui sistem.") }),
+            Triple("🔒", "Kunci\nOrientasi", { toggleOrientationLock() }),
             Triple("◎", "Tampilkan\nKoordinat", { Toast.makeText(this, "Tampilan koordinat belum tersedia.", Toast.LENGTH_SHORT).show() }),
             Triple("◌", "Tampilan\nSentuhan", { openPage(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS, "Opsi pengembang tidak tersedia.") }),
             Triple("♧", "Pembersih\nRAM", {
