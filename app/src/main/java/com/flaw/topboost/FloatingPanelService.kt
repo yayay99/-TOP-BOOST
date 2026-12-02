@@ -57,6 +57,9 @@ class FloatingPanelService : Service() {
     private var macroControls: LinearLayout? = null
     private var macroEnabled = false
     private var macroIntervalMs = 180L
+    private var macroDurationMs = 45L
+    private var macroActionMode = "TAP"
+    private val macroPrefs by lazy { getSharedPreferences("macro_settings", MODE_PRIVATE) }
     private var macroSizeDp = 48
 
 
@@ -483,6 +486,9 @@ class FloatingPanelService : Service() {
         fireDragProfile = fireDragPrefs.getString("drag_profile", "BALANCE") ?: "BALANCE"
         sensitivityX = sensitivityPrefs.getInt("sensitivity_x", 50).coerceIn(0, 100)
         sensitivityY = sensitivityPrefs.getInt("sensitivity_y", 50).coerceIn(0, 100)
+        macroIntervalMs = macroPrefs.getLong("interval_ms", 180L).coerceIn(1L, 1000L)
+        macroDurationMs = macroPrefs.getLong("duration_ms", 45L).coerceIn(1L, 1000L)
+        macroActionMode = macroPrefs.getString("action_mode", "TAP") ?: "TAP"
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -648,11 +654,11 @@ class FloatingPanelService : Service() {
         var moved = false
         var repeatStarted = false
         val holdToRepeat = Runnable {
-            if (!moved && macroEnabled && gameForeground) {
+            if (!moved && macroEnabled && gameForeground && macroActionMode == "REPEAT TAP") {
                 val macro = MacroAccessibilityService.active
                 if (macro != null) {
                     repeatStarted = true
-                    macro.startRepeatTap(lp.x + lp.width / 2f, lp.y + lp.height / 2f, macroIntervalMs)
+                    macro.startRepeatTap(lp.x + lp.width / 2f, lp.y + lp.height / 2f, macroIntervalMs, macroDurationMs)
                 }
             }
         }
@@ -662,7 +668,7 @@ class FloatingPanelService : Service() {
                     downX = event.rawX; downY = event.rawY
                     startX = lp.x; startY = lp.y; moved = false; repeatStarted = false
                     handler.removeCallbacks(holdToRepeat)
-                    handler.postDelayed(holdToRepeat, 280L)
+                    if (macroActionMode == "REPEAT TAP") handler.postDelayed(holdToRepeat, 280L)
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -694,7 +700,11 @@ class FloatingPanelService : Service() {
                             Toast.makeText(this, "Aktifkan izin Aksesibilitas TOP BOOST untuk menjalankan Repeat Tap.", Toast.LENGTH_LONG).show()
                             try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
                         } else {
-                            macro.runMacro(lp.x + lp.width / 2f, lp.y + lp.height / 2f, macroIntervalMs)
+                            if (macroActionMode == "DOUBLE TAP") {
+                                macro.runDoubleTap(lp.x + lp.width / 2f, lp.y + lp.height / 2f, macroIntervalMs, macroDurationMs)
+                            } else {
+                                macro.runMacro(lp.x + lp.width / 2f, lp.y + lp.height / 2f, macroIntervalMs, macroDurationMs)
+                            }
                         }
                     }
                     true
@@ -760,31 +770,95 @@ class FloatingPanelService : Service() {
             text = "EDIT MAPPING  •  ${macroViews.size}/3 TITIK"; setTextColor(Color.WHITE)
             textSize = 11f; typeface = Typeface.DEFAULT_BOLD
         }, LinearLayout.LayoutParams(0, dpMacro(34), 1f))
-        top.addView(smallButton("＋ BULATAN") { addMacroMarker() })
+        top.addView(smallButton("＋ MACRO") { addMacroMarker() })
         top.addView(smallButton("×") { toggleMacro() }.apply { setPadding(dpMacro(12), dpMacro(7), dpMacro(12), dpMacro(7)) },
             LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dpMacro(5) })
         box.addView(top)
-        val speedLabel = TextView(this).apply {
-            text = "KECEPATAN TAHAN  •  ${macroIntervalMs} ms"
+        box.addView(TextView(this).apply {
+            text = "TARGET ACTION"
+            textSize = 10f
+            setTextColor(Color.rgb(205, 170, 255))
+            setPadding(0, dpMacro(5), 0, dpMacro(4))
+        })
+        val modeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val modeViews = mutableMapOf<String, TextView>()
+        listOf("TAP", "REPEAT TAP", "DOUBLE TAP", "RELEASE TAP").forEach { mode ->
+            val item = TextView(this).apply {
+                text = mode
+                textSize = 8f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                background = GradientDrawable().apply {
+                    setColor(if (macroActionMode == mode) Color.rgb(91, 48, 139) else Color.rgb(43, 35, 55))
+                    cornerRadius = dpMacro(7).toFloat()
+                    setStroke(dpMacro(1), Color.rgb(115, 76, 155))
+                }
+                setOnClickListener {
+                    macroActionMode = mode
+                    macroPrefs.edit().putString("action_mode", mode).apply()
+                    modeViews.forEach { (key, view) ->
+                        view.background = GradientDrawable().apply {
+                            setColor(if (key == mode) Color.rgb(91, 48, 139) else Color.rgb(43, 35, 55))
+                            cornerRadius = dpMacro(7).toFloat()
+                            setStroke(dpMacro(1), Color.rgb(115, 76, 155))
+                        }
+                    }
+                }
+            }
+            modeViews[mode] = item
+            modeRow.addView(item, LinearLayout.LayoutParams(0, dpMacro(32), 1f).apply {
+                if (mode != "TAP") leftMargin = dpMacro(3)
+            })
+        }
+        box.addView(modeRow)
+
+        val intervalLabel = TextView(this).apply {
+            text = "TAP INTERVAL  •  ${macroIntervalMs} ms"
             setTextColor(Color.rgb(205, 170, 255)); textSize = 10f
             setPadding(0, dpMacro(5), 0, 0)
         }
-        box.addView(speedLabel)
-        val speed = SeekBar(this).apply {
+        box.addView(intervalLabel)
+        box.addView(SeekBar(this).apply {
             max = 100
-            progress = ((500L - macroIntervalMs) * 100L / 455L).toInt().coerceIn(0, 100)
+            progress = ((macroIntervalMs - 1L) * 100L / 999L).toInt().coerceIn(0, 100)
             progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(165, 95, 245))
             thumbTintList = android.content.res.ColorStateList.valueOf(Color.rgb(210, 175, 255))
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                    macroIntervalMs = (500L - progress * 4.55).toLong().coerceIn(45L, 500L)
-                    speedLabel.text = "ULANGAN SAAT DITAHAN  •  ${macroIntervalMs} ms"
+                    if (fromUser) {
+                        macroIntervalMs = (1L + progress * 9.99).toLong().coerceIn(1L, 1000L)
+                        macroPrefs.edit().putLong("interval_ms", macroIntervalMs).apply()
+                    }
+                    intervalLabel.text = "TAP INTERVAL  •  ${macroIntervalMs} ms"
                 }
                 override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
                 override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
             })
+        })
+
+        val durationLabel = TextView(this).apply {
+            text = "TAP DURATION  •  ${macroDurationMs} ms"
+            setTextColor(Color.rgb(205, 170, 255)); textSize = 10f
+            setPadding(0, dpMacro(4), 0, 0)
         }
-        box.addView(speed)
+        box.addView(durationLabel)
+        box.addView(SeekBar(this).apply {
+            max = 100
+            progress = ((macroDurationMs - 1L) * 100L / 999L).toInt().coerceIn(0, 100)
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(165, 95, 245))
+            thumbTintList = android.content.res.ColorStateList.valueOf(Color.rgb(210, 175, 255))
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    if (fromUser) {
+                        macroDurationMs = (1L + progress * 9.99).toLong().coerceIn(1L, 1000L)
+                        macroPrefs.edit().putLong("duration_ms", macroDurationMs).apply()
+                    }
+                    durationLabel.text = "TAP DURATION  •  ${macroDurationMs} ms"
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+            })
+        })
         val sizeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         sizeRow.addView(TextView(this).apply {
             text = "UKURAN TITIK MAPPING"; setTextColor(Color.WHITE); textSize = 10f
