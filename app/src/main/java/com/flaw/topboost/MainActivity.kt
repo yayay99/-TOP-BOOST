@@ -64,6 +64,20 @@ private const val MAX_PACKAGE = "com.dts.freefiremax"
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val crashFile = java.io.File(filesDir, "last_crash.txt")
+        if (crashFile.exists()) {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Laporan error TOP BOOST")
+                .setMessage(crashFile.readText().take(12000))
+                .setPositiveButton("SALIN LOG") { _, _ ->
+                    val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("TOP BOOST crash log", crashFile.readText()))
+                    android.widget.Toast.makeText(this, "Log disalin. Tempelkan ke chat.", android.widget.Toast.LENGTH_LONG).show()
+                }
+                .setNegativeButton("TUTUP", null)
+                .show()
+            return
+        }
         setContent { TopBoostApp(this) }
     }
 
