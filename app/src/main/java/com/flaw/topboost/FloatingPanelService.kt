@@ -921,10 +921,12 @@ class FloatingPanelService : Service() {
                 windowManager.addView(bubble, bubbleLayout)
                 floatingBubble = bubble
             } catch (bubbleError: Exception) {
-                Log.e("TOP-BOOST", "Floating bubble could not be attached; using expanded dock fallback", bubbleError)
-                expanded = true
-                root.visibility = View.GONE
-                Toast.makeText(this, "Ikon panel tidak dapat dibuat. Panel utama akan dibuka saat game terdeteksi.", Toast.LENGTH_LONG).show()
+                // The bubble is the user's entry point to the panel. Do not report
+                // success if it could not be attached; fail activation cleanly.
+                Log.e("TOP-BOOST", "Floating bubble could not be attached", bubbleError)
+                try { if (root.parent != null) windowManager.removeView(root) } catch (_: Exception) { }
+                panel = null
+                throw bubbleError
             }
         } catch (e: Exception) {
             Log.e("TOP-BOOST", "Floating panel window could not be created", e)
