@@ -615,7 +615,7 @@ class FloatingPanelService : Service() {
             }
             showMacroControls()
             if (gameForeground) showMacroMarkers()
-            Toast.makeText(this, "Mapping aktif: geser M1–M3 ke posisi kontrol. Ketuk untuk tap; tahan untuk mengulang.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Mapping aktif: geser M1–M3 ke posisi kontrol, lalu pilih aksi Macro di panel.", Toast.LENGTH_LONG).show()
         } else {
             hideMacroMarkers()
             macroControls?.visibility = View.GONE
@@ -625,7 +625,7 @@ class FloatingPanelService : Service() {
 
     private fun addMacroMarker() {
         if (macroViews.size >= 3) {
-            Toast.makeText(this, "Maksimal 3 titik Repeat Tap.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Maksimal 3 titik Macro.", Toast.LENGTH_SHORT).show()
             return
         }
         val index = macroViews.size
@@ -708,7 +708,7 @@ class FloatingPanelService : Service() {
                     } else {
                         val macro = MacroAccessibilityService.active
                         if (macro == null) {
-                            Toast.makeText(this, "Aktifkan izin Aksesibilitas TOP BOOST untuk menjalankan Repeat Tap.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this, "Aktifkan izin Aksesibilitas TOP BOOST untuk menjalankan Macro.", Toast.LENGTH_LONG).show()
                             try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
                         } else {
                             if (macroActionMode == "DOUBLE TAP") {
