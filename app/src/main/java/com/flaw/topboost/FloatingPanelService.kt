@@ -550,6 +550,9 @@ class FloatingPanelService : Service() {
             if (!handler.hasCallbacks(simulatedFps)) handler.post(simulatedFps)
         } else {
             handler.removeCallbacks(simulatedFps)
+            // Safety: stop all repeating touch gestures immediately when Free Fire
+            // loses foreground, before hiding the macro controls/markers.
+            MacroAccessibilityService.active?.stopRepeatTap()
             hideMacroMarkers()
             macroControls?.visibility = View.GONE
             hideCrosshair()
@@ -571,6 +574,8 @@ class FloatingPanelService : Service() {
             if (gameForeground) showMacroMarkers()
             Toast.makeText(this, "Repeat Tap aktif. Geser bulatan ke posisi target; tahan untuk mengulang tap, lepaskan untuk berhenti.", Toast.LENGTH_LONG).show()
         } else {
+            // Turning the macro off must cancel any repeating gesture.
+            MacroAccessibilityService.active?.stopRepeatTap()
             hideMacroMarkers()
             macroControls?.visibility = View.GONE
             Toast.makeText(this, "Repeat Tap dimatikan.", Toast.LENGTH_SHORT).show()
@@ -979,6 +984,8 @@ class FloatingPanelService : Service() {
 
     override fun onDestroy() {
         serviceDestroyed = true
+        // Never leave an accessibility repeat gesture running after panel shutdown.
+        MacroAccessibilityService.active?.stopRepeatTap()
         handler.removeCallbacks(monitor)
         handler.removeCallbacks(simulatedFps)
         hideMacroMarkers()
