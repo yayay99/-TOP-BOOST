@@ -312,7 +312,7 @@ private fun TopBoostApp(activity: ComponentActivity) {
                     }
                 }
                 Spacer(Modifier.height(22.dp))
-                Text("TOP BOOST  •  VERSION 1.0.5", color = Muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+                Text("TOP BOOST  •  VERSION ${BuildConfig.VERSION_NAME}", color = Muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
                 Spacer(Modifier.height(8.dp))
                     }
                 } else if (activeTab == "Sensitivitas") {
@@ -622,8 +622,8 @@ private fun ProfileScreen(activity: ComponentActivity) {
                 Text("TOP BOOST", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
                 Text("Gaming Toolkit", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(14.dp))
-                Text("Versi aplikasi 1.0.8", color = Muted, fontSize = 12.sp)
-                Text("Android 11 atau lebih baru", color = Muted, fontSize = 12.sp)
+                Text("Versi aplikasi ${BuildConfig.VERSION_NAME}", color = Muted, fontSize = 12.sp)
+                Text("Android 10 atau lebih baru", color = Muted, fontSize = 12.sp)
             }
         }
         Spacer(Modifier.height(14.dp))
