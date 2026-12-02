@@ -381,26 +381,31 @@ class FloatingPanelService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         serviceDestroyed = false
         return try {
-            if (!Settings.canDrawOverlays(this) || !hasUsageAccess()) {
-                Toast.makeText(this, "Izinkan overlay dan akses penggunaan aplikasi untuk TOP BOOST.", Toast.LENGTH_LONG).show()
+            if (!Settings.canDrawOverlays(this)) {
+                Toast.makeText(this, "Izin tampil di atas aplikasi belum diberikan.", Toast.LENGTH_LONG).show()
+                stopSelf(startId)
+                START_NOT_STICKY
+            } else if (!hasUsageAccess()) {
+                Toast.makeText(this, "Izin Akses penggunaan aplikasi belum diberikan.", Toast.LENGTH_LONG).show()
                 stopSelf(startId)
                 START_NOT_STICKY
             } else {
                 if (panel == null) showPanel()
                 if (panel == null) {
-                    Toast.makeText(this, "Panel tidak dapat dibuat. Periksa izin tampil di atas aplikasi.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "Panel gagal dibuat. Buka kembali TOP BOOST dan periksa izin Overlay.", Toast.LENGTH_LONG).show()
                     stopSelf(startId)
                     START_NOT_STICKY
                 } else {
                     if (lastQueryTime == 0L) lastQueryTime = System.currentTimeMillis() - 15_000L
                     handler.removeCallbacks(monitor)
                     handler.post(monitor)
+                    Toast.makeText(this, "Layanan TOP BOOST aktif. Panel tampil saat Free Fire dibuka.", Toast.LENGTH_SHORT).show()
                     START_NOT_STICKY
                 }
             }
         } catch (e: Exception) {
             Log.e("TOP-BOOST", "Unable to start floating panel service", e)
-            Toast.makeText(this, "Layanan panel gagal: " + e.javaClass.simpleName, Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Panel gagal: ${e.javaClass.simpleName} — ${e.message ?: "tanpa detail"}", Toast.LENGTH_LONG).show()
             stopSelf(startId)
             START_NOT_STICKY
         }
@@ -912,10 +917,20 @@ class FloatingPanelService : Service() {
                     else -> false
                 }
             }
-            windowManager.addView(bubble, bubbleLayout)
-            floatingBubble = bubble
-        } catch (_: Exception) {
-            stopSelf()
+            try {
+                windowManager.addView(bubble, bubbleLayout)
+                floatingBubble = bubble
+            } catch (bubbleError: Exception) {
+                Log.e("TOP-BOOST", "Floating bubble could not be attached; using expanded dock fallback", bubbleError)
+                expanded = true
+                root.visibility = View.GONE
+                Toast.makeText(this, "Ikon panel tidak dapat dibuat. Panel utama akan dibuka saat game terdeteksi.", Toast.LENGTH_LONG).show()
+            }
+        } catch (e: Exception) {
+            Log.e("TOP-BOOST", "Floating panel window could not be created", e)
+            Toast.makeText(this, "Jendela panel gagal dibuat: ${e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+            try { if (root.parent != null) windowManager.removeView(root) } catch (_: Exception) { }
+            panel = null
         }
     }
 
