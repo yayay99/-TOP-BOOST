@@ -577,7 +577,7 @@ private fun ProfileScreen(activity: ComponentActivity) {
                 Text("TOP BOOST", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
                 Text("Gaming Toolkit", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(14.dp))
-                Text("Versi aplikasi 1.0.8", color = Muted, fontSize = 12.sp)
+                Text("Versi aplikasi 1.0", color = Muted, fontSize = 12.sp)
                 Text("Android 11 atau lebih baru", color = Muted, fontSize = 12.sp)
             }
         }
