@@ -481,7 +481,9 @@ class FloatingPanelService : Service() {
             if (foregroundEvent) {
                 val pkg = event.packageName.orEmpty()
                 if (pkg.isNotBlank() &&
-                    pkg != packageName &&
+                    // Keep TOP BOOST in the event stream: when the user
+                    // returns from Free Fire to this app, that transition must
+                    // immediately mark the game as no longer foreground.
                     pkg != "com.android.systemui" &&
                     pkg != "com.android.permissioncontroller" &&
                     pkg != "com.google.android.permissioncontroller" &&
