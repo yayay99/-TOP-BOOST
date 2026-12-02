@@ -756,6 +756,11 @@ class FloatingPanelService : Service() {
         var valueX = prefs.getFloat("all_x", 1.0f).coerceIn(1.0f, 5.0f)
         var valueY = prefs.getFloat("all_y", 1.0f).coerceIn(1.0f, 5.0f)
         var globalMode = prefs.getBoolean("global_mode", false)
+        val stagedValues = mutableMapOf(
+            "all" to (valueX to valueY),
+            "left" to (prefs.getFloat("left_x", 1.0f).coerceIn(1.0f, 5.0f) to prefs.getFloat("left_y", 1.0f).coerceIn(1.0f, 5.0f)),
+            "right" to (prefs.getFloat("right_x", 1.0f).coerceIn(1.0f, 5.0f) to prefs.getFloat("right_y", 1.0f).coerceIn(1.0f, 5.0f))
+        )
 
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -803,10 +808,12 @@ class FloatingPanelService : Service() {
             setPadding(0, dpMacro(5), 0, dpMacro(5))
         }
         val tabButtons = mutableMapOf<String, TextView>()
+        var refreshControls: (() -> Unit)? = null
         fun loadSide(side: String) {
             selectedSide = side
-            valueX = prefs.getFloat("${side}_x", 1.0f).coerceIn(1.0f, 5.0f)
-            valueY = prefs.getFloat("${side}_y", 1.0f).coerceIn(1.0f, 5.0f)
+            val pair = stagedValues[side] ?: (1.0f to 1.0f)
+            valueX = pair.first
+            valueY = pair.second
             tabButtons.forEach { (key, button) ->
                 button.background = GradientDrawable().apply {
                     setColor(if (key == side) Color.rgb(91, 48, 139) else Color.rgb(43, 35, 55))
@@ -815,6 +822,7 @@ class FloatingPanelService : Service() {
                 }
                 button.setTextColor(Color.WHITE)
             }
+            refreshControls?.invoke()
         }
         listOf("left" to "LEFT", "all" to "ALL", "right" to "RIGHT").forEach { (key, label) ->
             val tab = text(label, 10f).apply {
@@ -859,10 +867,26 @@ class FloatingPanelService : Service() {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 if (fromUser) valueY = 1f + progress / 20f
                 yLabel.text = "SENSITIVITY Y: %.2f".format(valueY)
+                if (fromUser) stagedValues[selectedSide] = valueX to valueY
             }
             override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
             override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
         })
+        xSlider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) valueX = 1f + progress / 20f
+                xLabel.text = "SENSITIVITY X: %.2f".format(valueX)
+                if (fromUser) stagedValues[selectedSide] = valueX to valueY
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+        })
+        refreshControls = {
+            xLabel.text = "SENSITIVITY X: %.2f".format(valueX)
+            yLabel.text = "SENSITIVITY Y: %.2f".format(valueY)
+            xSlider.progress = ((valueX - 1f) * 20f).toInt()
+            ySlider.progress = ((valueY - 1f) * 20f).toInt()
+        }
         box.addView(xLabel)
         box.addView(xSlider)
         box.addView(yLabel)
@@ -890,13 +914,9 @@ class FloatingPanelService : Service() {
             }
             setOnClickListener {
                 if (save) {
-                    val edit = prefs.edit()
-                        .putBoolean("global_mode", globalMode)
-                        .putFloat("${selectedSide}_x", valueX)
-                        .putFloat("${selectedSide}_y", valueY)
-                    if (selectedSide == "all") {
-                        edit.putFloat("left_x", valueX).putFloat("left_y", valueY)
-                            .putFloat("right_x", valueX).putFloat("right_y", valueY)
+                    val edit = prefs.edit().putBoolean("global_mode", globalMode)
+                    stagedValues.forEach { (side, pair) ->
+                        edit.putFloat("${side}_x", pair.first).putFloat("${side}_y", pair.second)
                     }
                     edit.apply()
                     Toast.makeText(this@FloatingPanelService, "Sensitivity X/Y tersimpan.", Toast.LENGTH_SHORT).show()
