@@ -267,17 +267,19 @@ private fun TopBoostApp(activity: ComponentActivity) {
                 Spacer(Modifier.height(8.dp))
                     }
                 } else if (activeTab == "Game") {
-                    GameScreen(activity)
+                    GameScreen(activity, onProfile = { activeTab = "Profil" }, onSettings = { activeTab = "Sensivitas" })
                 } else if (activeTab == "Sensivitas") {
                     SensitivityScreen()
                 } else {
                     ProfileScreen(activity)
                 }
-                IosTabBar(
-                    selected = activeTab,
-                    onSelect = { activeTab = it },
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 12.dp)
-                )
+                if (activeTab != "Game") {
+                    IosTabBar(
+                        selected = activeTab,
+                        onSelect = { activeTab = it },
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 12.dp)
+                    )
+                }
             }
         }
     }
