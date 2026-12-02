@@ -263,7 +263,7 @@ private fun TopBoostApp(activity: ComponentActivity) {
                     }
                 }
                 Spacer(Modifier.height(22.dp))
-                Text("TOP BOOST  •  VERSION 1.0.5", color = Muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+                Text("TOP BOOST  •  VERSION 1.0", color = Muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
                 Spacer(Modifier.height(8.dp))
                     }
                 } else if (activeTab == "Game") {
@@ -443,66 +443,21 @@ private fun SensitivitySlider(label: String, description: String, value: Float, 
 
 @Composable
 private fun ProfileScreen(activity: ComponentActivity) {
-    val deviceBrand = remember { Build.MANUFACTURER.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() } }
+    val deviceBrand = remember {
+        Build.MANUFACTURER.replaceFirstChar {
+            if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString()
+        }
+    }
     val deviceModel = remember { Build.MODEL }
     val deviceName = remember { "$deviceBrand $deviceModel".trim() }
-    val prefs = remember { activity.getSharedPreferences("topboost_accounts", Context.MODE_PRIVATE) }
-    var menuExpanded by remember { mutableStateOf(false) }
-    var showManageDialog by remember { mutableStateOf(false) }
-    var showFirebaseInfo by remember { mutableStateOf(false) }
-    var newCode by remember { mutableStateOf("") }
-    var newDevice by remember { mutableStateOf("") }
-    var message by remember { mutableStateOf("") }
-    val managedUsers = remember {
-        mutableStateListOf<String>().apply {
-            addAll(prefs.getStringSet("managed_users", emptySet()) ?: emptySet())
-        }
-    }
+    val overlayAllowed = Settings.canDrawOverlays(activity)
 
-    fun saveUsers() {
-        prefs.edit().putStringSet("managed_users", managedUsers.toSet()).apply()
-    }
-    fun fields(entry: String): List<String> = entry.split("|", limit = 3).let {
-        listOf(it.getOrElse(0) { "" }, it.getOrElse(1) { "Perangkat" }, it.getOrElse(2) { "USER" })
-    }
-
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, top = 28.dp, end = 20.dp, bottom = 112.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("PROFIL", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
-                Text("Informasi akun, aplikasi dan perangkat", color = Muted, fontSize = 12.sp)
-            }
-            if (BuildConfig.IS_OWNER) Box {
-                IconButton(onClick = { menuExpanded = true }) {
-                    Text("⋮", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                }
-                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                    DropdownMenuItem(
-                        text = { Text("FIREBASE") },
-                        onClick = {
-                            menuExpanded = false
-                            showFirebaseInfo = true
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Kelola status PREM") },
-                        onClick = {
-                            menuExpanded = false
-                            showManageDialog = true
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Tambah pengguna") },
-                        onClick = {
-                            menuExpanded = false
-                            newCode = ""
-                            newDevice = ""
-                            showManageDialog = true
-                        }
-                    )
-                }
-            }
-        }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(start = 20.dp, top = 28.dp, end = 20.dp, bottom = 112.dp)
+    ) {
+        Text("PROFIL", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
+        Text("Informasi TOP BOOST dan perangkat", color = Muted, fontSize = 12.sp)
         Spacer(Modifier.height(18.dp))
         Surface(
             color = Color(0xFF21172F),
@@ -512,126 +467,66 @@ private fun ProfileScreen(activity: ComponentActivity) {
         ) {
             Column(Modifier.padding(18.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("WALL OWNER", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black)
-                    Spacer(Modifier.width(8.dp))
-                    Text("✅", color = Color(0xFF55D98A), fontSize = 16.sp)
+                    Surface(color = Purple.copy(alpha = .18f), shape = RoundedCornerShape(12.dp)) {
+                        Icon(Icons.Default.Person, null, tint = Purple, modifier = Modifier.padding(12.dp).size(28.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("TOP BOOST", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black)
+                        Text("VERSION 1.0", color = Color(0xFFCBAAFF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
-                Spacer(Modifier.height(5.dp))
-                Text("WALL OWNER -001", color = Color(0xFFCBAAFF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(15.dp))
+                Spacer(Modifier.height(16.dp))
                 HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
-                Spacer(Modifier.height(12.dp))
-                Text("DEVICE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(4.dp))
-                Text(deviceName, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
-        if (!BuildConfig.IS_OWNER) {
-            Surface(color = Color(0xFF21172F), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(18.dp)) {
-                    Text("WALL USER", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black)
-                    Text("WALL USER -002", color = Color(0xFFCBAAFF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(10.dp))
-                    Text("DEVICE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Text(deviceName, color = Color.White, fontSize = 14.sp)
-                }
-            }
-        }
-        if (BuildConfig.IS_OWNER) {
-        Spacer(Modifier.height(18.dp))
-        Text("PENGGUNA TERDAFTAR DI PERANGKAT INI", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
-        if (managedUsers.isEmpty()) {
-            Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                Text("Belum ada pengguna yang ditambahkan. Gunakan menu ⋮ untuk memasukkan kode dan nama perangkat pengguna.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(16.dp))
-            }
-        } else {
-            managedUsers.sortedBy { fields(it)[0] }.forEach { entry ->
-                val data = fields(entry)
-                val isPrem = data[2] == "PREM"
-                Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("WALL ${if (isPrem) "PREM ✅" else "USER"} -${data[0]}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                            Text(data[1], color = Muted, fontSize = 11.sp)
-                        }
-                        TextButton(onClick = {
-                            val updated = "${data[0]}|${data[1]}|${if (isPrem) "USER" else "PREM"}"
-                            managedUsers.remove(entry)
-                            managedUsers.add(updated)
-                            saveUsers()
-                        }) {
-                            Text(if (isPrem) "JADIKAN USER" else "JADIKAN PREM", color = Purple, fontSize = 10.sp)
-                        }
-                    }
-                }
-            }
-        }
-        if (message.isNotBlank()) {
-            Text(message, color = Color(0xFFFFC56B), fontSize = 11.sp)
-        }
-        }
-        Spacer(Modifier.height(14.dp))
-        Surface(color = Panel, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(18.dp)) {
-                Text("TOP BOOST", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
-                Text("Gaming Toolkit", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(14.dp))
-                Text("Versi aplikasi 1.0", color = Muted, fontSize = 12.sp)
-                Text("Android 11 atau lebih baru", color = Muted, fontSize = 12.sp)
+                Spacer(Modifier.height(13.dp))
+                Text("PERANGKAT", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(5.dp))
+                Text(deviceName, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(5.dp))
+                Text("Android ${Build.VERSION.RELEASE}", color = Muted, fontSize = 11.sp)
             }
         }
         Spacer(Modifier.height(14.dp))
-        OutlinedButton(onClick = {
-            activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + activity.packageName)))
-        }, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, Purple),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
-            Text("PENGATURAN APLIKASI")
-        }
-    }
-
-    if (BuildConfig.IS_OWNER && showFirebaseInfo) {
-        AlertDialog(
-            onDismissRequest = { showFirebaseInfo = false },
-            title = { Text("FIREBASE") },
-            text = { Text("Menu Firebase disiapkan. Status: BELUM TERHUBUNG. Hubungkan konfigurasi proyek Firebase untuk mengaktifkan sinkronisasi akun online.", color = Muted) },
-            confirmButton = { TextButton(onClick = { showFirebaseInfo = false }) { Text("MENGERTI") } }
-        )
-    }
-
-    if (BuildConfig.IS_OWNER && showManageDialog) {
-        AlertDialog(
-            onDismissRequest = { showManageDialog = false },
-            title = { Text("KELOLA PENGGUNA") },
-            text = {
-                Column {
-                    Text("Masukkan nomor akun tanpa tanda hubung dan nama perangkat. Contoh nomor 002.", color = Muted, fontSize = 12.sp)
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(value = newCode, onValueChange = { newCode = it.filter(Char::isDigit).take(3) }, label = { Text("Nomor akun") }, singleLine = true)
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(value = newDevice, onValueChange = { newDevice = it.take(60) }, label = { Text("Nama perangkat") }, singleLine = true)
-                    Spacer(Modifier.height(8.dp))
-                    Text("Status awal USER. Kamu bisa mengubahnya menjadi PREM dari daftar profil.", color = Muted, fontSize = 11.sp)
+        Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                Text("IZIN PANEL MENGAMBANG", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    if (overlayAllowed) "Diizinkan" else "Belum diizinkan",
+                    color = if (overlayAllowed) Color(0xFF75D69A) else Color(0xFFFFC56B),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = {
+                        try {
+                            activity.startActivity(
+                                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + activity.packageName))
+                            )
+                        } catch (_: Exception) {
+                            activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + activity.packageName)))
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    border = BorderStroke(1.dp, Purple),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                ) {
+                    Text("PENGATURAN IZIN APLIKASI")
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val code = newCode.padStart(3, '0')
-                    if (code == "001") {
-                        message = "Nomor 001 khusus OWNER."
-                    } else if (newCode.isBlank() || newDevice.isBlank()) {
-                        message = "Isi nomor akun dan nama perangkat."
-                    } else {
-                        managedUsers.removeAll { fields(it)[0] == code }
-                        managedUsers.add("${code}|${newDevice.trim()}|USER")
-                        saveUsers()
-                        message = "Pengguna -$code ditambahkan sebagai USER."
-                        showManageDialog = false
-                    }
-                }) { Text("SIMPAN") }
-            },
-            dismissButton = { TextButton(onClick = { showManageDialog = false }) { Text("BATAL") } }
-        )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                Text("TENTANG", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "TOP BOOST menyediakan panel mengambang dan pintasan persiapan bermain. Aplikasi tidak menjanjikan kenaikan FPS dan tidak mengubah file game.",
+                    color = Muted, fontSize = 11.sp, lineHeight = 16.sp
+                )
+            }
+        }
     }
 }
 
