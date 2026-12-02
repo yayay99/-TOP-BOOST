@@ -1,6 +1,8 @@
 package com.flaw.topboost
 
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.BorderStroke
@@ -147,9 +149,24 @@ fun ShizukuAccessCard(activity: ComponentActivity) {
                     color = Color.White
                 )
             }
+            Spacer(Modifier.height(10.dp))
+            Button(
+                onClick = {
+                    runCatching {
+                        activity.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+                    }.onFailure {
+                        runCatching { activity.startActivity(Intent(Settings.ACTION_SETTINGS)) }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF30233F)),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text("BUKA PENGATURAN DEBUGGING NIRKABEL", color = Color.White)
+            }
             Spacer(Modifier.height(7.dp))
             Text(
-                "Jalankan Shizuku melalui Wireless Debugging setelah perangkat dinyalakan ulang. Izin ini hanya memberi akses sesuai kemampuan ADB pada versi Android perangkat.",
+                "Cara mengaktifkan: buka Opsi Pengembang > Debugging nirkabel, aktifkan, lalu buka aplikasi Shizuku dan pilih Mulai melalui Debugging nirkabel. Gunakan kode pemasangan yang ditampilkan Android di aplikasi Shizuku. Setelah perangkat dimulai ulang, layanan ADB biasanya perlu dijalankan lagi.",
                 color = Color(0xFFAAA3B7), fontSize = 10.sp
             )
         }
