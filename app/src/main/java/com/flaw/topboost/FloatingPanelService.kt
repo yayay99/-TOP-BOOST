@@ -467,31 +467,53 @@ class FloatingPanelService : Service() {
         val usage = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         // Recheck a rolling window so a short/missed UsageEvents batch cannot
         // incorrectly hide the overlay while the game is still open.
-        val queryStart = (now - 60_000L).coerceAtLeast(0L)
+        // Read a wider event window and support both modern and legacy
+        // foreground event types. Some Android 10-16 vendor ROMs report the
+        // legacy event even when ACTIVITY_RESUMED is not delivered.
+        val queryStart = (now - 5 * 60_000L).coerceAtLeast(0L)
         val events = usage.queryEvents(queryStart, now)
         val event = UsageEvents.Event()
-        var latestResumeTime = 0L
-        var detectedGame = gameForeground
+        var latestForegroundTime = 0L
+        var latestForegroundPackage = ""
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
-            if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED) {
+            val isForegroundEvent =
+                event.eventType == UsageEvents.Event.ACTIVITY_RESUMED ||
+                event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
+            if (isForegroundEvent) {
                 val pkg = event.packageName.orEmpty()
-                // Ignore transient system UI and TOP BOOST itself. These can
-                // appear during overlay interactions and are not game exits.
                 if (pkg.isNotBlank() &&
                     pkg != packageName &&
                     pkg != "com.android.systemui" &&
                     pkg != "com.android.permissioncontroller" &&
                     pkg != "com.google.android.permissioncontroller" &&
-                    event.timeStamp >= latestResumeTime
+                    event.timeStamp >= latestForegroundTime
                 ) {
-                    latestResumeTime = event.timeStamp
-                    detectedGame = pkg == "com.dts.freefireth" ||
-                        pkg == "com.dts.freefiremax"
+                    latestForegroundTime = event.timeStamp
+                    latestForegroundPackage = pkg
                 }
             }
         }
-        if (latestResumeTime > 0L) gameForeground = detectedGame
+
+        if (latestForegroundTime > 0L) {
+            gameForeground = latestForegroundPackage == "com.dts.freefireth" ||
+                latestForegroundPackage == "com.dts.freefiremax"
+            Log.d("TOP-BOOST", "Foreground package=$latestForegroundPackage game=$gameForeground")
+        } else {
+            // Fallback for ROMs whose UsageEvents stream is incomplete.
+            val recentStats = usage.queryUsageStats(
+                UsageStatsManager.INTERVAL_DAILY,
+                (now - 2 * 60_000L).coerceAtLeast(0L),
+                now
+            )
+            val recentGame = recentStats
+                .filter { it.packageName == "com.dts.freefireth" || it.packageName == "com.dts.freefiremax" }
+                .maxByOrNull { it.lastTimeUsed }
+            if (recentGame != null && now - recentGame.lastTimeUsed <= 20_000L) {
+                gameForeground = true
+                Log.d("TOP-BOOST", "Foreground fallback package=${recentGame.packageName}")
+            }
+        }
         lastQueryTime = now
 
         val desiredVisibility = if (gameForeground) View.VISIBLE else View.GONE
