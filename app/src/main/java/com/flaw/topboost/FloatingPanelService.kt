@@ -183,11 +183,11 @@ class FloatingPanelService : Service() {
         val prefs = getSharedPreferences("fire_drag_settings", MODE_PRIVATE)
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dpMacro(10), dpMacro(8), dpMacro(10), dpMacro(8))
+            setPadding(dpOverlay(10), dpOverlay(8), dpOverlay(10), dpOverlay(8))
             background = GradientDrawable().apply {
                 setColor(Color.argb(245, 16, 13, 25))
-                cornerRadius = dpMacro(14).toFloat()
-                setStroke(dpMacro(1), Color.rgb(145, 85, 220))
+                cornerRadius = dpOverlay(14).toFloat()
+                setStroke(dpOverlay(1), Color.rgb(145, 85, 220))
             }
         }
         val heading = LinearLayout(this).apply {
@@ -199,7 +199,7 @@ class FloatingPanelService : Service() {
             textSize = 11f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
-        }, LinearLayout.LayoutParams(0, dpMacro(32), 1f))
+        }, LinearLayout.LayoutParams(0, dpOverlay(32), 1f))
         val close = TextView(this).apply {
             text = "×"
             textSize = 18f
@@ -207,7 +207,7 @@ class FloatingPanelService : Service() {
             setTextColor(Color.WHITE)
             setOnClickListener { fireDragControls?.visibility = View.GONE }
         }
-        heading.addView(close, LinearLayout.LayoutParams(dpMacro(32), dpMacro(32)))
+        heading.addView(close, LinearLayout.LayoutParams(dpOverlay(32), dpOverlay(32)))
         box.addView(heading)
 
         val valueLabel = TextView(this).apply {
@@ -248,8 +248,8 @@ class FloatingPanelService : Service() {
             setTextColor(Color.WHITE)
             background = GradientDrawable().apply {
                 setColor(if (fireDragProfile == label) Color.rgb(91, 48, 139) else Color.rgb(43, 35, 55))
-                cornerRadius = dpMacro(8).toFloat()
-                setStroke(dpMacro(1), Color.rgb(115, 76, 155))
+                cornerRadius = dpOverlay(8).toFloat()
+                setStroke(dpOverlay(1), Color.rgb(115, 76, 155))
             }
             setOnClickListener {
                 fireDragLevel = level
@@ -263,7 +263,7 @@ class FloatingPanelService : Service() {
         }
         listOf(Triple("LOW", 35, 1), Triple("BALANCE", 60, 2), Triple("FAST", 85, 3)).forEach { item ->
             presets.addView(preset(item.first, item.second),
-                LinearLayout.LayoutParams(0, dpMacro(36), 1f).apply { if (item.third > 1) leftMargin = dpMacro(5) })
+                LinearLayout.LayoutParams(0, dpOverlay(36), 1f).apply { if (item.third > 1) leftMargin = dpOverlay(5) })
         }
         box.addView(presets)
 
@@ -271,7 +271,7 @@ class FloatingPanelService : Service() {
             text = "Panduan drag manual • bukan auto-aim"
             textSize = 9f
             setTextColor(Color.LTGRAY)
-            setPadding(0, dpMacro(5), 0, 0)
+            setPadding(0, dpOverlay(5), 0, 0)
         }
         box.addView(note)
         // Keep Fire Drag settings inside the floating TOP BOOST panel,
@@ -286,10 +286,10 @@ class FloatingPanelService : Service() {
         crosshairControls?.let { it.visibility = View.VISIBLE; return }
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dpMacro(9), dpMacro(7), dpMacro(9), dpMacro(7))
+            setPadding(dpOverlay(9), dpOverlay(7), dpOverlay(9), dpOverlay(7))
             background = GradientDrawable().apply {
-                setColor(Color.argb(245, 16, 13, 25)); cornerRadius = dpMacro(12).toFloat()
-                setStroke(dpMacro(1), Color.rgb(145, 85, 220))
+                setColor(Color.argb(245, 16, 13, 25)); cornerRadius = dpOverlay(12).toFloat()
+                setStroke(dpOverlay(1), Color.rgb(145, 85, 220))
             }
         }
         fun label(value: String) = TextView(this).apply {
@@ -303,14 +303,14 @@ class FloatingPanelService : Service() {
                 setTextColor(Color.WHITE)
                 background=GradientDrawable().apply {
                     setColor(if(crosshairStyle==index) Color.rgb(91,48,139) else Color.rgb(43,35,55))
-                    cornerRadius=dpMacro(7).toFloat()
+                    cornerRadius=dpOverlay(7).toFloat()
                 }
                 setOnClickListener {
                     crosshairStyle=index; crosshairPrefs.edit().putInt("style",index).apply()
                     crosshairView?.invalidate()
                 }
             }
-            styles.addView(b,LinearLayout.LayoutParams(0,dpMacro(30),1f).apply { if(index>0) leftMargin=dpMacro(3) })
+            styles.addView(b,LinearLayout.LayoutParams(0,dpOverlay(30),1f).apply { if(index>0) leftMargin=dpOverlay(3) })
         }
         box.addView(styles)
         box.addView(label("UKURAN"))
@@ -343,14 +343,14 @@ class FloatingPanelService : Service() {
                     crosshairColorIndex=index; crosshairPrefs.edit().putInt("color",index).apply(); crosshairView?.invalidate()
                 }
             }
-            colors.addView(b,LinearLayout.LayoutParams(0,dpMacro(32),1f))
+            colors.addView(b,LinearLayout.LayoutParams(0,dpOverlay(32),1f))
         }
         box.addView(colors)
         val close=TextView(this).apply {
             text="TUTUP"; gravity=Gravity.CENTER; textSize=10f; setTextColor(Color.WHITE)
             setOnClickListener { crosshairControls?.visibility=View.GONE }
         }
-        box.addView(close,LinearLayout.LayoutParams(-1,dpMacro(30)))
+        box.addView(close,LinearLayout.LayoutParams(-1,dpOverlay(30)))
         try { panel?.addView(box,2); crosshairControls=box } catch (_:Exception) { }
     }
 
@@ -553,7 +553,7 @@ class FloatingPanelService : Service() {
         }
     }
 
-    private fun dpMacro(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+    private fun dpOverlay(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun showPanel() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
