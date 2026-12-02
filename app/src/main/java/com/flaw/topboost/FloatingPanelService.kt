@@ -66,7 +66,7 @@ class FloatingPanelService : Service() {
             } finally {
                 if (!serviceDestroyed) {
                     handler.removeCallbacks(this)
-                    handler.postDelayed(this, if (gameForeground) 10000L else 6000L)
+                    handler.postDelayed(this, if (gameForeground && boostEnabled) 30000L else if (gameForeground) 10000L else 6000L)
                 }
             }
         }
@@ -742,10 +742,11 @@ class FloatingPanelService : Service() {
         val boost = action("⚡ BOOST") {
             boostEnabled = !boostEnabled
             if (boostEnabled) {
-                pingValueView?.text = "OPTIMASI PANEL AKTIF"
-                Toast.makeText(this@FloatingPanelService, "Aktivitas latar TOP BOOST dikurangi selama bermain.", Toast.LENGTH_SHORT).show()
+                pingValueView?.text = "MODE RINGAN • PEMERIKSAAN PANEL DIKURANGI"
+                Toast.makeText(this@FloatingPanelService, "Mode ringan aktif: pemeriksaan panel dikurangi, bukan penambah FPS langsung.", Toast.LENGTH_SHORT).show()
             } else {
-                Toast.makeText(this@FloatingPanelService, "Optimasi panel dimatikan.", Toast.LENGTH_SHORT).show()
+                pingValueView?.text = "MODE RINGAN NONAKTIF"
+                Toast.makeText(this@FloatingPanelService, "Mode ringan dimatikan.", Toast.LENGTH_SHORT).show()
             }
         }
         controls.addView(boost, LinearLayout.LayoutParams(dp(72), dp(40)).apply { marginEnd = dp(5) })
