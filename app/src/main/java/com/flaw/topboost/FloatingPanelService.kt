@@ -348,20 +348,45 @@ class FloatingPanelService : Service() {
     private fun showCrosshair() {
         if (crosshairView != null || !gameForeground || !Settings.canDrawOverlays(this)) return
         val view = CrosshairOverlayView(this)
-        // Use the full overlay window bounds and draw at its exact midpoint.
-        // Avoid getRealMetrics dimensions, which can be offset by system bars/cutouts.
+        val prefs = crosshairPrefs
+        val diameter = (crosshairSize * 2f + dpMacro(24)).toInt().coerceAtLeast(dpMacro(40))
+        val screen = android.util.DisplayMetrics()
+        @Suppress("DEPRECATION")
+        windowManager.defaultDisplay.getRealMetrics(screen)
         val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
+            diameter, diameter,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.FILL
-            x = 0
-            y = 0
+            gravity = Gravity.TOP or Gravity.START
+            x = prefs.getInt("x", (screen.widthPixels - diameter) / 2).coerceIn(0, (screen.widthPixels - diameter).coerceAtLeast(0))
+            y = prefs.getInt("y", (screen.heightPixels - diameter) / 2).coerceIn(0, (screen.heightPixels - diameter).coerceAtLeast(0))
+        }
+        var downX = 0f
+        var downY = 0f
+        var startX = params.x
+        var startY = params.y
+        view.setOnTouchListener { v, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX; downY = event.rawY
+                    startX = params.x; startY = params.y
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    params.x = (startX + event.rawX - downX).toInt().coerceIn(0, (screen.widthPixels - params.width).coerceAtLeast(0))
+                    params.y = (startY + event.rawY - downY).toInt().coerceIn(0, (screen.heightPixels - params.height).coerceAtLeast(0))
+                    try { windowManager.updateViewLayout(v, params) } catch (_: Exception) { }
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    prefs.edit().putInt("x", params.x).putInt("y", params.y).apply()
+                    true
+                }
+                else -> false
+            }
         }
         try {
             windowManager.addView(view, params)
@@ -496,11 +521,11 @@ class FloatingPanelService : Service() {
             if (macroViews.isEmpty()) addMacroMarker()
             showMacroControls()
             if (gameForeground) showMacroMarkers()
-            Toast.makeText(this, "Repeat Tap aktif. Geser bulatan ke posisi target; tahan untuk mengulang tap, lepaskan untuk berhenti.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Mapping aktif: geser M1–M3 ke posisi kontrol. Ketuk untuk tap; tahan untuk mengulang.", Toast.LENGTH_LONG).show()
         } else {
             hideMacroMarkers()
             macroControls?.visibility = View.GONE
-            Toast.makeText(this, "Repeat Tap dimatikan.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Edit Mapping ditutup.", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -655,7 +680,7 @@ class FloatingPanelService : Service() {
             setOnClickListener { onClick() }
         }
         top.addView(TextView(this).apply {
-            text = "REPEAT TAP  ${macroViews.size}/3"; setTextColor(Color.WHITE)
+            text = "EDIT MAPPING  •  ${macroViews.size}/3 TITIK"; setTextColor(Color.WHITE)
             textSize = 11f; typeface = Typeface.DEFAULT_BOLD
         }, LinearLayout.LayoutParams(0, dpMacro(34), 1f))
         top.addView(smallButton("＋ BULATAN") { addMacroMarker() })
@@ -663,7 +688,7 @@ class FloatingPanelService : Service() {
             LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dpMacro(5) })
         box.addView(top)
         val speedLabel = TextView(this).apply {
-            text = "ULANGAN SAAT DITAHAN  •  ${macroIntervalMs} ms"
+            text = "KECEPATAN TAHAN  •  ${macroIntervalMs} ms"
             setTextColor(Color.rgb(205, 170, 255)); textSize = 10f
             setPadding(0, dpMacro(5), 0, 0)
         }
@@ -685,7 +710,7 @@ class FloatingPanelService : Service() {
         box.addView(speed)
         val sizeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         sizeRow.addView(TextView(this).apply {
-            text = "UKURAN BULATAN"; setTextColor(Color.WHITE); textSize = 10f
+            text = "UKURAN TITIK MAPPING"; setTextColor(Color.WHITE); textSize = 10f
         }, LinearLayout.LayoutParams(0, dpMacro(34), 1f))
         sizeRow.addView(smallButton("−") { resizeMacroMarkers(-4) })
         sizeRow.addView(smallButton("+") { resizeMacroMarkers(4) }.apply { }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dpMacro(5) })
