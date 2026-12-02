@@ -50,6 +50,12 @@ class FloatingPanelService : Service() {
     private var crosshairControls: LinearLayout? = null
     private var lastQueryTime = 0L
     private var pingValueView: TextView? = null
+    private var ramMetricValue: TextView? = null
+    private var cpuMetricValue: TextView? = null
+    private var fpsMetricValue: TextView? = null
+    private var extraMonitoringView: TextView? = null
+    private var previousCpuTotal = 0L
+    private var previousCpuIdle = 0L
     private val handler = Handler(Looper.getMainLooper())
     @Volatile private var serviceDestroyed = false
     private val macroViews = mutableListOf<TextView>()
@@ -67,6 +73,7 @@ class FloatingPanelService : Service() {
         override fun run() {
             try {
                 updateGameState()
+                updateMonitoringMetrics()
             } catch (e: Exception) {
                 // A UsageStats/overlay error must not crash the whole TOP BOOST process.
                 Log.e("TOP-BOOST", "Panel monitor failed; will retry", e)
@@ -888,6 +895,57 @@ class FloatingPanelService : Service() {
         getSharedPreferences("macro_positions", MODE_PRIVATE).edit().putInt("size", macroSizeDp).apply()
     }
 
+    private fun applyMonitoringVisibility() {
+        val metrics = panel?.findViewWithTag<LinearLayout>("monitoring_metrics") ?: return
+        metrics.findViewWithTag<View>("metric_cpu")?.visibility =
+            if (monitoringPrefs.getBoolean("cpu", true)) View.VISIBLE else View.GONE
+        metrics.findViewWithTag<View>("metric_ram")?.visibility =
+            if (monitoringPrefs.getBoolean("ram", true)) View.VISIBLE else View.GONE
+        metrics.findViewWithTag<View>("metric_fps")?.visibility =
+            if (monitoringPrefs.getBoolean("fps", true)) View.VISIBLE else View.GONE
+    }
+
+    private fun readCpuUsage(): Int? {
+        return runCatching {
+            val parts = java.io.File("/proc/stat").bufferedReader().use { it.readLine().trim().split(Regex("\\s+")) }
+            val values = parts.drop(1).map { it.toLong() }
+            val total = values.sum()
+            val idle = values.getOrElse(3) { 0L } + values.getOrElse(4) { 0L }
+            val deltaTotal = total - previousCpuTotal
+            val deltaIdle = idle - previousCpuIdle
+            previousCpuTotal = total
+            previousCpuIdle = idle
+            if (deltaTotal <= 0L) null else ((100.0 * (deltaTotal - deltaIdle).coerceAtLeast(0L) / deltaTotal).toInt()).coerceIn(0, 100)
+        }.getOrNull()
+    }
+
+    private fun updateMonitoringMetrics() {
+        if (panel == null) return
+        val memory = android.app.ActivityManager.MemoryInfo()
+        (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(memory)
+        val ram = if (memory.totalMem > 0L) (((memory.totalMem - memory.availMem).toDouble() / memory.totalMem) * 100).toInt().coerceIn(0, 100) else 0
+        ramMetricValue?.text = "$ram%"
+        readCpuUsage()?.let { cpuMetricValue?.text = "$it%" }
+        fpsMetricValue?.text = "--"
+
+        val parts = mutableListOf<String>()
+        val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        if (monitoringPrefs.getBoolean("battery", true)) {
+            val level = battery?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+            if (level >= 0) parts.add("BAT $level%")
+        }
+        if (monitoringPrefs.getBoolean("temperature", false)) {
+            val tenths = battery?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
+            if (tenths >= 0) parts.add("TEMP %.1f°C".format(tenths / 10f))
+        }
+        if (monitoringPrefs.getBoolean("time", true)) {
+            parts.add(java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date()))
+        }
+        extraMonitoringView?.text = parts.joinToString("  •  ")
+        extraMonitoringView?.visibility = if (parts.isEmpty()) View.GONE else View.VISIBLE
+        applyMonitoringVisibility()
+    }
+
     private fun showMonitoringControls() {
         monitoringControls?.let { it.visibility = View.VISIBLE; return }
         val prefs = monitoringPrefs
@@ -971,7 +1029,11 @@ class FloatingPanelService : Service() {
             }, LinearLayout.LayoutParams(0, dpMacro(32), 1f))
             row.addView(android.widget.Switch(this).apply {
                 isChecked = prefs.getBoolean(key, default)
-                setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean(key, checked).apply() }
+                setOnCheckedChangeListener { _, checked ->
+                    prefs.edit().putBoolean(key, checked).apply()
+                    applyMonitoringVisibility()
+                    updateMonitoringMetrics()
+                }
             })
             box.addView(row)
         }
@@ -1381,16 +1443,27 @@ class FloatingPanelService : Service() {
         val mem = android.app.ActivityManager.MemoryInfo()
         (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(mem)
         val ram = if (mem.totalMem > 0L) (((mem.totalMem - mem.availMem).toDouble() / mem.totalMem) * 100).toInt().coerceIn(0, 100) else 0
-        fun metric(name: String, value: String, color: Int) = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-            addView(TextView(this@FloatingPanelService).apply {
+        fun metric(name: String, value: String, color: Int): LinearLayout {
+            val valueView = TextView(this).apply {
                 text = value; textSize = 15f; typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER; setTextColor(color)
-            })
-            addView(TextView(this@FloatingPanelService).apply {
-                text = name; textSize = 8f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
-            })
+            }
+            when (name) {
+                "RAM" -> ramMetricValue = valueView
+                "CPU" -> cpuMetricValue = valueView
+                "FPS" -> fpsMetricValue = valueView
+            }
+            return LinearLayout(this).apply {
+                tag = "metric_${name.lowercase()}"
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                addView(valueView)
+                addView(TextView(this@FloatingPanelService).apply {
+                    text = name; textSize = 8f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+                })
+            }
         }
+        metrics.tag = "monitoring_metrics"
         metrics.addView(metric("RAM", "$ram%", Color.rgb(177, 66, 255)), LinearLayout.LayoutParams(0, dp(48), 1f))
         metrics.addView(metric("FPS", "--", Color.WHITE), LinearLayout.LayoutParams(0, dp(48), 1f))
         metrics.addView(metric("CPU", "--", Color.rgb(177, 66, 255)), LinearLayout.LayoutParams(0, dp(48), 1f))
@@ -1409,7 +1482,14 @@ class FloatingPanelService : Service() {
             }
         }
         center.addView(boost, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(5) })
-        center.layoutParams = LinearLayout.LayoutParams(0, dp(108), 1.35f)
+        extraMonitoringView = TextView(this).apply {
+            textSize = 8f
+            gravity = Gravity.CENTER
+            setTextColor(Color.LTGRAY)
+            maxLines = 1
+        }
+        center.addView(extraMonitoringView, LinearLayout.LayoutParams(-1, dp(16)))
+        center.layoutParams = LinearLayout.LayoutParams(0, dp(126), 1.35f)
 
         val right = group()
         grid(right, listOf(
