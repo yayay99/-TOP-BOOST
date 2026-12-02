@@ -75,6 +75,48 @@ private fun TopBoostApp(activity: ComponentActivity) {
     var thermalLabel by remember { mutableStateOf("Memeriksa…") }
     var pingLabel by remember { mutableStateOf("Memeriksa…") }
     var message by remember { mutableStateOf("Pilih game yang ingin dimainkan.") }
+    var permissionStep by remember { mutableIntStateOf(0) }
+
+    fun startPanelService() {
+        try {
+            val serviceIntent = Intent(activity, FloatingPanelService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) activity.startForegroundService(serviceIntent)
+            else activity.startService(serviceIntent)
+            message = "PANEL DIMINTA AKTIF. TOP BOOST tetap terbuka; buka Free Fire dari tombol BUKA GAME."
+            android.widget.Toast.makeText(activity, "TOP BOOST: panel otomatis disiapkan.", android.widget.Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            message = "Gagal mengaktifkan panel: ${e.javaClass.simpleName}. Periksa izin lalu coba lagi."
+            android.widget.Toast.makeText(activity, message, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
+    // Continue automatically when Android returns from a permission screen.
+    DisposableEffect(activity, permissionStep) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                when (permissionStep) {
+                    1 -> {
+                        permissionStep = 0
+                        if (Settings.canDrawOverlays(activity)) {
+                            if (hasUsageAccess(activity)) startPanelService()
+                            else {
+                                permissionStep = 2
+                                message = "LANGKAH 2/2: Izinkan Akses penggunaan untuk TOP BOOST."
+                                activity.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                            }
+                        } else message = "Izin overlay belum diberikan. Tekan AKTIFKAN PANEL OTOMATIS untuk mencoba lagi."
+                    }
+                    2 -> {
+                        permissionStep = 0
+                        if (hasUsageAccess(activity)) startPanelService()
+                        else message = "Izin Akses penggunaan belum diberikan. Panel belum dijalankan."
+                    }
+                }
+            }
+        }
+        activity.lifecycle.addObserver(observer)
+        onDispose { activity.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(activity) {
         while (true) {
@@ -154,32 +196,19 @@ private fun TopBoostApp(activity: ComponentActivity) {
                     try {
                         when {
                             !Settings.canDrawOverlays(activity) -> {
-                                message = "LANGKAH 1/2: Izinkan TOP BOOST tampil di atas aplikasi lain. Setelah kembali, tekan AKTIFKAN lagi."
-                                val permissionIntent = Intent(
-                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                    Uri.parse("package:" + activity.packageName)
-                                )
-                                activity.startActivity(permissionIntent)
+                                permissionStep = 1
+                                message = "LANGKAH 1/2: Izinkan TOP BOOST tampil di atas aplikasi lain. Setelah kembali, proses dilanjutkan otomatis."
+                                activity.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + activity.packageName)))
                             }
                             !hasUsageAccess(activity) -> {
-                                message = "LANGKAH 2/2: Cari TOP BOOST di Akses penggunaan aplikasi, lalu izinkan. Kembali dan tekan AKTIFKAN lagi."
+                                permissionStep = 2
+                                message = "LANGKAH 2/2: Izinkan Akses penggunaan untuk TOP BOOST. Setelah kembali, panel dijalankan otomatis."
                                 activity.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
                             }
-                            else -> {
-                                val serviceIntent = Intent(activity, FloatingPanelService::class.java)
-                                // Android 8+ requires foreground services to be started
-                                // through startForegroundService; the service immediately
-                                // promotes itself in onStartCommand().
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                    activity.startForegroundService(serviceIntent)
-                                } else {
-                                    activity.startService(serviceIntent)
-                                }
-                                message = "PERMINTAAN PANEL TERKIRIM. TOP BOOST tetap terbuka; jika layanan gagal, pesan error akan ditampilkan."
-                                android.widget.Toast.makeText(activity, "TOP BOOST: layanan panel dijalankan.", android.widget.Toast.LENGTH_SHORT).show()
-                            }
+                            else -> startPanelService()
                         }
                     } catch (e: Exception) {
+                        permissionStep = 0
                         message = "Gagal mengaktifkan panel: ${e.javaClass.simpleName}. Periksa izin lalu coba lagi."
                         android.widget.Toast.makeText(activity, message, android.widget.Toast.LENGTH_LONG).show()
                     }
