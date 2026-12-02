@@ -71,7 +71,9 @@ class FloatingPanelService : Service() {
             } finally {
                 if (!serviceDestroyed) {
                     handler.removeCallbacks(this)
-                    handler.postDelayed(this, if (gameForeground) 10000L else 6000L)
+                    // Poll quickly while waiting for Free Fire to become foreground;
+                    // keep a short interval during gameplay so panel visibility follows app switches.
+                    handler.postDelayed(this, if (gameForeground) 2000L else 1500L)
                 }
             }
         }
