@@ -72,17 +72,6 @@ class FloatingPanelService : Service() {
         }
     }
 
-    // Visual-only FPS counter: simulated values, not measured game performance.
-    private val simulatedFps = object : Runnable {
-        override fun run() {
-            if (gameForeground && pingValueView != null) {
-                val value = kotlin.random.Random.nextInt(0, 400)
-                pingValueView?.text = "FPS SIMULASI • $value"
-                handler.postDelayed(this, 850L)
-            }
-        }
-    }
-
     private inner class CrosshairOverlayView(context: Context) : View(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
@@ -469,9 +458,7 @@ class FloatingPanelService : Service() {
         if (gameForeground) {
             if (macroEnabled) showMacroMarkers()
             if (crosshairEnabled) showCrosshair()
-            if (handler.hasCallbacks(simulatedFps).not()) handler.post(simulatedFps)
         } else {
-            handler.removeCallbacks(simulatedFps)
             hideMacroMarkers()
             macroControls?.visibility = View.GONE
             hideCrosshair()
@@ -934,7 +921,6 @@ class FloatingPanelService : Service() {
     override fun onDestroy() {
         serviceDestroyed = true
         handler.removeCallbacks(monitor)
-        handler.removeCallbacks(simulatedFps)
         hideMacroMarkers()
         macroControls?.let { try { windowManager.removeView(it) } catch (_: Exception) { } }
         macroControls = null
