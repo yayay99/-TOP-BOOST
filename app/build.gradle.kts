@@ -10,8 +10,8 @@ android {
         applicationId = "com.flaw.topboost"
         minSdk = 29
         targetSdk = 36
-        versionCode = 10
-        versionName = "1.0.9"
+        versionCode = 11
+        versionName = "1.10"
         buildConfigField("boolean", "IS_OWNER", "false")
         resValue("string", "app_name", "TOP BOOST")
     }
