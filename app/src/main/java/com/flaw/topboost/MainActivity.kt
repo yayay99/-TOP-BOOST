@@ -171,8 +171,9 @@ private fun TopBoostApp(activity: ComponentActivity) {
                             else -> {
                                 val serviceIntent = Intent(activity, FloatingPanelService::class.java)
                                 activity.startService(serviceIntent)
-                                message = "PANEL AKTIF. Sekarang buka Free Fire; panel akan muncul otomatis."
-                                android.widget.Toast.makeText(activity, "TOP BOOST: layanan panel dijalankan.", android.widget.Toast.LENGTH_SHORT).show()
+                                // startService() only submits the request; the Service
+                                // performs the actual overlay creation and reports its result.
+                                message = "Permintaan aktivasi dikirim. Tunggu pesan layanan TOP BOOST untuk memastikan panel berhasil dibuat."
                             }
                         }
                     } catch (e: Exception) {
