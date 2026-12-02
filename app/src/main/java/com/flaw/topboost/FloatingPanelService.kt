@@ -121,6 +121,10 @@ class FloatingPanelService : Service() {
     private var fireDragEnabled = false
     private var fireDragLevel = 60
     private var fireDragProfile = "BALANCE"
+    private var sensitivityX = 50
+    private var sensitivityY = 50
+    private var sensitivityControls: LinearLayout? = null
+    private val sensitivityPrefs by lazy { getSharedPreferences("sensitivity_xy", MODE_PRIVATE) }
 
     private inner class FireDragGuideOverlay(context: Context) : View(context) {
         private val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -412,6 +416,8 @@ class FloatingPanelService : Service() {
         val fireDragPrefs = getSharedPreferences("fire_drag_settings", MODE_PRIVATE)
         fireDragLevel = fireDragPrefs.getInt("drag_level", 60).coerceIn(1, 100)
         fireDragProfile = fireDragPrefs.getString("drag_profile", "BALANCE") ?: "BALANCE"
+        sensitivityX = sensitivityPrefs.getInt("sensitivity_x", 50).coerceIn(0, 100)
+        sensitivityY = sensitivityPrefs.getInt("sensitivity_y", 50).coerceIn(0, 100)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -508,6 +514,7 @@ class FloatingPanelService : Service() {
             hideFireDragGuide()
             pingValueView?.text = "MONITORING • MENUNGGU GAME"
             fireDragControls?.visibility = View.GONE
+            sensitivityControls?.visibility = View.GONE
             if (boostEnabled) {
                 boostEnabled = false
                 (panel?.findViewWithTag<Button>("top_boost_button"))?.text = "⚡ BOOST"
@@ -737,6 +744,84 @@ class FloatingPanelService : Service() {
         getSharedPreferences("macro_positions", MODE_PRIVATE).edit().putInt("size", macroSizeDp).apply()
     }
 
+    private fun showSensitivityControls() {
+        sensitivityControls?.let {
+            it.visibility = View.VISIBLE
+            fireDragControls?.visibility = View.GONE
+            return
+        }
+        fireDragControls?.visibility = View.GONE
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dpMacro(10), dpMacro(8), dpMacro(10), dpMacro(8))
+            background = GradientDrawable().apply {
+                setColor(Color.argb(245, 16, 13, 25))
+                cornerRadius = dpMacro(14).toFloat()
+                setStroke(dpMacro(1), Color.rgb(145, 85, 220))
+            }
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(TextView(this).apply {
+            text = "SENSITIVITY X / Y"
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+        }, LinearLayout.LayoutParams(0, dpMacro(30), 1f))
+        header.addView(TextView(this).apply {
+            text = "×"
+            textSize = 18f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setOnClickListener { sensitivityControls?.visibility = View.GONE }
+        }, LinearLayout.LayoutParams(dpMacro(30), dpMacro(30)))
+        box.addView(header)
+
+        fun addAxis(label: String, initial: Int, onChanged: (Int) -> Unit) {
+            val valueLabel = TextView(this).apply {
+                text = "$label  •  $initial"
+                textSize = 10f
+                setTextColor(Color.rgb(205, 170, 255))
+                setPadding(0, dpMacro(5), 0, 0)
+            }
+            box.addView(valueLabel)
+            box.addView(SeekBar(this).apply {
+                max = 100
+                progress = initial
+                progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(165, 95, 245))
+                thumbTintList = android.content.res.ColorStateList.valueOf(Color.rgb(210, 175, 255))
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                        valueLabel.text = "$label  •  $progress"
+                        if (fromUser) onChanged(progress)
+                    }
+                    override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+                    override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+                })
+            })
+        }
+        addAxis("SENSITIVITY X", sensitivityX) {
+            sensitivityX = it
+            sensitivityPrefs.edit().putInt("sensitivity_x", it).apply()
+        }
+        addAxis("SENSITIVITY Y", sensitivityY) {
+            sensitivityY = it
+            sensitivityPrefs.edit().putInt("sensitivity_y", it).apply()
+        }
+        box.addView(TextView(this).apply {
+            text = "Nilai X/Y disimpan di profil TOP BOOST. Penerapan langsung ke pengaturan internal game belum tersedia."
+            textSize = 9f
+            setTextColor(Color.LTGRAY)
+            setPadding(0, dpMacro(5), 0, 0)
+        })
+        try {
+            panel?.addView(box, 1)
+            sensitivityControls = box
+        } catch (_: Exception) { }
+    }
+
     private fun showPanel() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
@@ -802,7 +887,7 @@ class FloatingPanelService : Service() {
                 else { hideCrosshair(); crosshairControls?.visibility = View.GONE }
                 Toast.makeText(this, if (crosshairEnabled) "Crosshair aktif." else "Crosshair dimatikan.", Toast.LENGTH_SHORT).show()
             }),
-            Triple("〰", "Pengaturan\nSensitivity", { showFireDragControls() }),
+            Triple("〰", "Pengaturan\nSensitivity", { showSensitivityControls() }),
             Triple("▣", "Skala\nResolusi", {
                 Toast.makeText(this, "Skala resolusi mengikuti pengaturan perangkat.", Toast.LENGTH_SHORT).show()
                 openPage(Settings.ACTION_DISPLAY_SETTINGS, "Pengaturan layar tidak tersedia.")
