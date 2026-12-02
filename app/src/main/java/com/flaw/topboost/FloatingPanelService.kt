@@ -962,7 +962,16 @@ class FloatingPanelService : Service() {
             }
             windowManager.addView(bubble, bubbleLayout)
             floatingBubble = bubble
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.e("TOP-BOOST", "Failed to attach floating panel window", e)
+            Toast.makeText(
+                this,
+                "Panel gagal ditampilkan: ${e.javaClass.simpleName}",
+                Toast.LENGTH_LONG
+            ).show()
+            // Remove a partially attached root view before stopping the service.
+            try { if (root.parent != null) windowManager.removeView(root) } catch (_: Exception) { }
+            panel = null
             stopSelf()
         }
     }
