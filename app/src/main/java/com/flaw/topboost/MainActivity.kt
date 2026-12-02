@@ -612,6 +612,8 @@ private fun ProfileScreen(activity: ComponentActivity) {
             }
         }
         Spacer(Modifier.height(14.dp))
+        ShizukuAccessCard(activity)
+        Spacer(Modifier.height(14.dp))
         Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
                 Text("TENTANG", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
