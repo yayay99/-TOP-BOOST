@@ -751,71 +751,165 @@ class FloatingPanelService : Service() {
             return
         }
         fireDragControls?.visibility = View.GONE
+        val prefs = sensitivityPrefs
+        var selectedSide = "all"
+        var valueX = prefs.getFloat("all_x", 1.0f).coerceIn(1.0f, 5.0f)
+        var valueY = prefs.getFloat("all_y", 1.0f).coerceIn(1.0f, 5.0f)
+        var globalMode = prefs.getBoolean("global_mode", false)
+
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dpMacro(10), dpMacro(8), dpMacro(10), dpMacro(8))
             background = GradientDrawable().apply {
-                setColor(Color.argb(245, 16, 13, 25))
+                setColor(Color.argb(248, 16, 13, 25))
                 cornerRadius = dpMacro(14).toFloat()
                 setStroke(dpMacro(1), Color.rgb(145, 85, 220))
             }
         }
+        fun text(value: String, size: Float = 10f, color: Int = Color.WHITE) =
+            TextView(this).apply {
+                text = value
+                textSize = size
+                setTextColor(color)
+            }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        header.addView(TextView(this).apply {
-            text = "SENSITIVITY X / Y"
-            textSize = 11f
+        header.addView(text("SENSITIVITY SETTINGS", 11f).apply {
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
         }, LinearLayout.LayoutParams(0, dpMacro(30), 1f))
-        header.addView(TextView(this).apply {
-            text = "×"
-            textSize = 18f
+        header.addView(text("×", 18f).apply {
             gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
             setOnClickListener { sensitivityControls?.visibility = View.GONE }
         }, LinearLayout.LayoutParams(dpMacro(30), dpMacro(30)))
         box.addView(header)
 
-        fun addAxis(label: String, initial: Int, onChanged: (Int) -> Unit) {
-            val valueLabel = TextView(this).apply {
-                text = "$label  •  $initial"
-                textSize = 10f
-                setTextColor(Color.rgb(205, 170, 255))
-                setPadding(0, dpMacro(5), 0, 0)
+        val globalRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        globalRow.addView(text("SENSITIVITY GLOBAL"), LinearLayout.LayoutParams(0, dpMacro(34), 1f))
+        val globalSwitch = android.widget.Switch(this).apply {
+            isChecked = globalMode
+            setOnCheckedChangeListener { _, checked -> globalMode = checked }
+        }
+        globalRow.addView(globalSwitch)
+        box.addView(globalRow)
+
+        val tabs = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dpMacro(5), 0, dpMacro(5))
+        }
+        val tabButtons = mutableMapOf<String, TextView>()
+        fun loadSide(side: String) {
+            selectedSide = side
+            valueX = prefs.getFloat("${side}_x", 1.0f).coerceIn(1.0f, 5.0f)
+            valueY = prefs.getFloat("${side}_y", 1.0f).coerceIn(1.0f, 5.0f)
+            tabButtons.forEach { (key, button) ->
+                button.background = GradientDrawable().apply {
+                    setColor(if (key == side) Color.rgb(91, 48, 139) else Color.rgb(43, 35, 55))
+                    cornerRadius = dpMacro(8).toFloat()
+                    setStroke(dpMacro(1), Color.rgb(115, 76, 155))
+                }
+                button.setTextColor(Color.WHITE)
             }
-            box.addView(valueLabel)
-            box.addView(SeekBar(this).apply {
-                max = 100
-                progress = initial
-                progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(165, 95, 245))
-                thumbTintList = android.content.res.ColorStateList.valueOf(Color.rgb(210, 175, 255))
-                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                    override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                        valueLabel.text = "$label  •  $progress"
-                        if (fromUser) onChanged(progress)
-                    }
-                    override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
-                    override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
-                })
+        }
+        listOf("left" to "LEFT", "all" to "ALL", "right" to "RIGHT").forEach { (key, label) ->
+            val tab = text(label, 10f).apply {
+                gravity = Gravity.CENTER
+                background = GradientDrawable().apply {
+                    setColor(if (key == selectedSide) Color.rgb(91, 48, 139) else Color.rgb(43, 35, 55))
+                    cornerRadius = dpMacro(8).toFloat()
+                    setStroke(dpMacro(1), Color.rgb(115, 76, 155))
+                }
+                setOnClickListener { loadSide(key) }
+            }
+            tabButtons[key] = tab
+            tabs.addView(tab, LinearLayout.LayoutParams(0, dpMacro(32), 1f).apply {
+                if (key != "left") leftMargin = dpMacro(5)
             })
         }
-        addAxis("SENSITIVITY X", sensitivityX) {
-            sensitivityX = it
-            sensitivityPrefs.edit().putInt("sensitivity_x", it).apply()
+        box.addView(tabs)
+
+        val xLabel = text("SENSITIVITY X: %.2f".format(valueX), 10f, Color.rgb(205, 170, 255))
+        val xSlider = SeekBar(this).apply {
+            max = 80
+            progress = ((valueX - 1f) * 20f).toInt()
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(165, 95, 245))
+            thumbTintList = android.content.res.ColorStateList.valueOf(Color.rgb(210, 175, 255))
         }
-        addAxis("SENSITIVITY Y", sensitivityY) {
-            sensitivityY = it
-            sensitivityPrefs.edit().putInt("sensitivity_y", it).apply()
+        val yLabel = text("SENSITIVITY Y: %.2f".format(valueY), 10f, Color.rgb(205, 170, 255))
+        val ySlider = SeekBar(this).apply {
+            max = 80
+            progress = ((valueY - 1f) * 20f).toInt()
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(165, 95, 245))
+            thumbTintList = android.content.res.ColorStateList.valueOf(Color.rgb(210, 175, 255))
         }
-        box.addView(TextView(this).apply {
-            text = "Nilai X/Y disimpan di profil TOP BOOST. Penerapan langsung ke pengaturan internal game belum tersedia."
-            textSize = 9f
-            setTextColor(Color.LTGRAY)
-            setPadding(0, dpMacro(5), 0, 0)
+        xSlider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) valueX = 1f + progress / 20f
+                xLabel.text = "SENSITIVITY X: %.2f".format(valueX)
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
         })
+        ySlider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) valueY = 1f + progress / 20f
+                yLabel.text = "SENSITIVITY Y: %.2f".format(valueY)
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+        })
+        box.addView(xLabel)
+        box.addView(xSlider)
+        box.addView(yLabel)
+        box.addView(ySlider)
+
+        box.addView(text(
+            "Mengubah X/Y membentuk kurva sentuhan atau menggeser titik sentuh. Nilai profil disimpan di TOP BOOST; belum diterapkan ke input game.",
+            9f, Color.LTGRAY
+        ).apply { setPadding(0, dpMacro(5), 0, dpMacro(5)) })
+
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        fun action(label: String, save: Boolean) = TextView(this).apply {
+            text = label
+            gravity = Gravity.CENTER
+            textSize = 10f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                setColor(if (save) Color.rgb(103, 48, 160) else Color.rgb(43, 35, 55))
+                cornerRadius = dpMacro(8).toFloat()
+                setStroke(dpMacro(1), Color.rgb(115, 76, 155))
+            }
+            setOnClickListener {
+                if (save) {
+                    val edit = prefs.edit()
+                        .putBoolean("global_mode", globalMode)
+                        .putFloat("${selectedSide}_x", valueX)
+                        .putFloat("${selectedSide}_y", valueY)
+                    if (selectedSide == "all") {
+                        edit.putFloat("left_x", valueX).putFloat("left_y", valueY)
+                            .putFloat("right_x", valueX).putFloat("right_y", valueY)
+                    }
+                    edit.apply()
+                    Toast.makeText(this@FloatingPanelService, "Sensitivity X/Y tersimpan.", Toast.LENGTH_SHORT).show()
+                }
+                sensitivityControls?.visibility = View.GONE
+            }
+        }
+        actions.addView(action("CANCEL", false), LinearLayout.LayoutParams(0, dpMacro(34), 1f))
+        actions.addView(action("SAVE", true), LinearLayout.LayoutParams(0, dpMacro(34), 1f).apply {
+            leftMargin = dpMacro(7)
+        })
+        box.addView(actions)
+
         try {
             panel?.addView(box, 1)
             sensitivityControls = box
