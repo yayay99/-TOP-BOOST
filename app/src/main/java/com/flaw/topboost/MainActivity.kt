@@ -333,6 +333,8 @@ private fun TopBoostApp(activity: ComponentActivity) {
                     }
                 } else if (activeTab == "Sensitivitas") {
                     SensitivityScreen()
+                } else if (activeTab == "Grafik MC") {
+                    MonitoringScreen()
                 } else {
                     ProfileScreen(activity)
                 }
@@ -351,6 +353,7 @@ private fun IosTabBar(selected: String, onSelect: (String) -> Unit, modifier: Mo
     val tabs = listOf(
         Triple("Beranda", Icons.Default.Home, "Beranda"),
         Triple("Sensitivitas", Icons.Default.Tune, "Sensitivitas"),
+        Triple("Grafik MC", Icons.Default.Memory, "Grafik MC"),
         Triple("Profil", Icons.Default.Person, "Profil")
     )
     Surface(
@@ -361,7 +364,7 @@ private fun IosTabBar(selected: String, onSelect: (String) -> Unit, modifier: Mo
         shadowElevation = 18.dp
     ) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(5.dp)) {
-            val itemWidth = maxWidth / 3
+            val itemWidth = maxWidth / 4
             val selectedIndex = tabs.indexOfFirst { it.first == selected }.coerceAtLeast(0)
             val indicatorX by animateDpAsState(
                 targetValue = itemWidth * selectedIndex,
@@ -639,7 +642,7 @@ private fun ProfileScreen(activity: ComponentActivity) {
                 Text("Gaming Toolkit", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(14.dp))
                 Text("Versi aplikasi ${BuildConfig.VERSION_NAME}", color = Muted, fontSize = 12.sp)
-                Text("Android 10 atau lebih baru", color = Muted, fontSize = 12.sp)
+                Text("Android 12 atau lebih baru", color = Muted, fontSize = 12.sp)
             }
         }
         Spacer(Modifier.height(14.dp))
