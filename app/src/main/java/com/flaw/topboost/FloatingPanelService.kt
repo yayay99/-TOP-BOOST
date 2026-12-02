@@ -38,10 +38,11 @@ class FloatingPanelService : Service() {
     private var crosshairView: CrosshairOverlayView? = null
     private var crosshairEnabled = false
     private val crosshairPrefs by lazy { getSharedPreferences("crosshair_settings", MODE_PRIVATE) }
-    private var crosshairStyle = crosshairPrefs.getInt("style", 0).coerceIn(0, 6)
-    private var crosshairColorIndex = crosshairPrefs.getInt("color", 0).coerceIn(0, 3)
-    private var crosshairSize = crosshairPrefs.getFloat("size", 28f).coerceIn(12f, 64f)
-    private var crosshairOpacity = crosshairPrefs.getInt("opacity", 90).coerceIn(15, 100)
+    // Do not read Context-backed preferences before Android attaches this Service.
+    private var crosshairStyle = 0
+    private var crosshairColorIndex = 0
+    private var crosshairSize = 28f
+    private var crosshairOpacity = 90
     private val crosshairColors = intArrayOf(Color.WHITE, Color.CYAN, Color.RED, Color.YELLOW)
     private var crosshairControls: LinearLayout? = null
     private var lastQueryTime = 0L
@@ -118,8 +119,8 @@ class FloatingPanelService : Service() {
     private var fireDragGuideView: View? = null
     private var fireDragControls: LinearLayout? = null
     private var fireDragEnabled = false
-    private var fireDragLevel = getSharedPreferences("fire_drag_settings", MODE_PRIVATE).getInt("drag_level", 60).coerceIn(1, 100)
-    private var fireDragProfile = getSharedPreferences("fire_drag_settings", MODE_PRIVATE).getString("drag_profile", "BALANCE") ?: "BALANCE"
+    private var fireDragLevel = 60
+    private var fireDragProfile = "BALANCE"
 
     private inner class FireDragGuideOverlay(context: Context) : View(context) {
         private val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -374,6 +375,18 @@ class FloatingPanelService : Service() {
     private fun hideCrosshair() {
         crosshairView?.let { try { windowManager.removeView(it) } catch (_: Exception) { } }
         crosshairView = null
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        // Load preferences only after the Service has a valid Context.
+        crosshairStyle = crosshairPrefs.getInt("style", 0).coerceIn(0, 6)
+        crosshairColorIndex = crosshairPrefs.getInt("color", 0).coerceIn(0, 3)
+        crosshairSize = crosshairPrefs.getFloat("size", 28f).coerceIn(12f, 64f)
+        crosshairOpacity = crosshairPrefs.getInt("opacity", 90).coerceIn(15, 100)
+        val fireDragPrefs = getSharedPreferences("fire_drag_settings", MODE_PRIVATE)
+        fireDragLevel = fireDragPrefs.getInt("drag_level", 60).coerceIn(1, 100)
+        fireDragProfile = fireDragPrefs.getString("drag_profile", "BALANCE") ?: "BALANCE"
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
