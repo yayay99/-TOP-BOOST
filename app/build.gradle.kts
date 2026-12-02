@@ -5,13 +5,13 @@ plugins {
 }
 android {
     namespace = "com.flaw.topboost"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.flaw.topboost"
-        minSdk = 30
-        targetSdk = 35
-        versionCode = 10
-        versionName = "1.0.9"
+        minSdk = 31
+        targetSdk = 36
+        versionCode = 11
+        versionName = "1.10"
         buildConfigField("boolean", "IS_OWNER", "false")
         resValue("string", "app_name", "TOP BOOST")
     }

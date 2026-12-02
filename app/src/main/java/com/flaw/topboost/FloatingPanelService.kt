@@ -2,6 +2,11 @@ package com.flaw.topboost
 
 import android.app.AppOpsManager
 import android.app.Service
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.pm.ServiceInfo
+import android.os.Build
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
@@ -48,14 +53,6 @@ class FloatingPanelService : Service() {
     private var pingValueView: TextView? = null
     private val handler = Handler(Looper.getMainLooper())
     @Volatile private var serviceDestroyed = false
-    private val macroViews = mutableListOf<TextView>()
-    private val macroLayouts = mutableListOf<WindowManager.LayoutParams>()
-    private var macroControls: LinearLayout? = null
-    private var macroEnabled = false
-    private var macroIntervalMs = 180L
-    private var macroSizeDp = 48
-
-
     private val monitor = object : Runnable {
         override fun run() {
             try {
@@ -66,7 +63,9 @@ class FloatingPanelService : Service() {
             } finally {
                 if (!serviceDestroyed) {
                     handler.removeCallbacks(this)
-                    handler.postDelayed(this, if (gameForeground) 10000L else 6000L)
+                    // Poll quickly while waiting for Free Fire to become foreground;
+                    // keep a short interval during gameplay so panel visibility follows app switches.
+                    handler.postDelayed(this, if (gameForeground) 2000L else 1500L)
                 }
             }
         }
@@ -184,11 +183,11 @@ class FloatingPanelService : Service() {
         val prefs = getSharedPreferences("fire_drag_settings", MODE_PRIVATE)
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dpMacro(10), dpMacro(8), dpMacro(10), dpMacro(8))
+            setPadding(dpOverlay(10), dpOverlay(8), dpOverlay(10), dpOverlay(8))
             background = GradientDrawable().apply {
                 setColor(Color.argb(245, 16, 13, 25))
-                cornerRadius = dpMacro(14).toFloat()
-                setStroke(dpMacro(1), Color.rgb(145, 85, 220))
+                cornerRadius = dpOverlay(14).toFloat()
+                setStroke(dpOverlay(1), Color.rgb(145, 85, 220))
             }
         }
         val heading = LinearLayout(this).apply {
@@ -200,7 +199,7 @@ class FloatingPanelService : Service() {
             textSize = 11f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
-        }, LinearLayout.LayoutParams(0, dpMacro(32), 1f))
+        }, LinearLayout.LayoutParams(0, dpOverlay(32), 1f))
         val close = TextView(this).apply {
             text = "×"
             textSize = 18f
@@ -208,7 +207,7 @@ class FloatingPanelService : Service() {
             setTextColor(Color.WHITE)
             setOnClickListener { fireDragControls?.visibility = View.GONE }
         }
-        heading.addView(close, LinearLayout.LayoutParams(dpMacro(32), dpMacro(32)))
+        heading.addView(close, LinearLayout.LayoutParams(dpOverlay(32), dpOverlay(32)))
         box.addView(heading)
 
         val valueLabel = TextView(this).apply {
@@ -249,8 +248,8 @@ class FloatingPanelService : Service() {
             setTextColor(Color.WHITE)
             background = GradientDrawable().apply {
                 setColor(if (fireDragProfile == label) Color.rgb(91, 48, 139) else Color.rgb(43, 35, 55))
-                cornerRadius = dpMacro(8).toFloat()
-                setStroke(dpMacro(1), Color.rgb(115, 76, 155))
+                cornerRadius = dpOverlay(8).toFloat()
+                setStroke(dpOverlay(1), Color.rgb(115, 76, 155))
             }
             setOnClickListener {
                 fireDragLevel = level
@@ -264,7 +263,7 @@ class FloatingPanelService : Service() {
         }
         listOf(Triple("LOW", 35, 1), Triple("BALANCE", 60, 2), Triple("FAST", 85, 3)).forEach { item ->
             presets.addView(preset(item.first, item.second),
-                LinearLayout.LayoutParams(0, dpMacro(36), 1f).apply { if (item.third > 1) leftMargin = dpMacro(5) })
+                LinearLayout.LayoutParams(0, dpOverlay(36), 1f).apply { if (item.third > 1) leftMargin = dpOverlay(5) })
         }
         box.addView(presets)
 
@@ -272,7 +271,7 @@ class FloatingPanelService : Service() {
             text = "Panduan drag manual • bukan auto-aim"
             textSize = 9f
             setTextColor(Color.LTGRAY)
-            setPadding(0, dpMacro(5), 0, 0)
+            setPadding(0, dpOverlay(5), 0, 0)
         }
         box.addView(note)
         // Keep Fire Drag settings inside the floating TOP BOOST panel,
@@ -287,10 +286,10 @@ class FloatingPanelService : Service() {
         crosshairControls?.let { it.visibility = View.VISIBLE; return }
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dpMacro(9), dpMacro(7), dpMacro(9), dpMacro(7))
+            setPadding(dpOverlay(9), dpOverlay(7), dpOverlay(9), dpOverlay(7))
             background = GradientDrawable().apply {
-                setColor(Color.argb(245, 16, 13, 25)); cornerRadius = dpMacro(12).toFloat()
-                setStroke(dpMacro(1), Color.rgb(145, 85, 220))
+                setColor(Color.argb(245, 16, 13, 25)); cornerRadius = dpOverlay(12).toFloat()
+                setStroke(dpOverlay(1), Color.rgb(145, 85, 220))
             }
         }
         fun label(value: String) = TextView(this).apply {
@@ -304,14 +303,14 @@ class FloatingPanelService : Service() {
                 setTextColor(Color.WHITE)
                 background=GradientDrawable().apply {
                     setColor(if(crosshairStyle==index) Color.rgb(91,48,139) else Color.rgb(43,35,55))
-                    cornerRadius=dpMacro(7).toFloat()
+                    cornerRadius=dpOverlay(7).toFloat()
                 }
                 setOnClickListener {
                     crosshairStyle=index; crosshairPrefs.edit().putInt("style",index).apply()
                     crosshairView?.invalidate()
                 }
             }
-            styles.addView(b,LinearLayout.LayoutParams(0,dpMacro(30),1f).apply { if(index>0) leftMargin=dpMacro(3) })
+            styles.addView(b,LinearLayout.LayoutParams(0,dpOverlay(30),1f).apply { if(index>0) leftMargin=dpOverlay(3) })
         }
         box.addView(styles)
         box.addView(label("UKURAN"))
@@ -344,14 +343,14 @@ class FloatingPanelService : Service() {
                     crosshairColorIndex=index; crosshairPrefs.edit().putInt("color",index).apply(); crosshairView?.invalidate()
                 }
             }
-            colors.addView(b,LinearLayout.LayoutParams(0,dpMacro(32),1f))
+            colors.addView(b,LinearLayout.LayoutParams(0,dpOverlay(32),1f))
         }
         box.addView(colors)
         val close=TextView(this).apply {
             text="TUTUP"; gravity=Gravity.CENTER; textSize=10f; setTextColor(Color.WHITE)
             setOnClickListener { crosshairControls?.visibility=View.GONE }
         }
-        box.addView(close,LinearLayout.LayoutParams(-1,dpMacro(30)))
+        box.addView(close,LinearLayout.LayoutParams(-1,dpOverlay(30)))
         try { panel?.addView(box,2); crosshairControls=box } catch (_:Exception) { }
     }
 
@@ -387,6 +386,36 @@ class FloatingPanelService : Service() {
         crosshairView = null
     }
 
+    private fun startPanelForeground() {
+        val channelId = "top_boost_panel"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = getSystemService(NotificationManager::class.java)
+            val channel = NotificationChannel(
+                channelId, "Panel TOP BOOST", NotificationManager.IMPORTANCE_LOW
+            ).apply { description = "Menjaga panel otomatis TOP BOOST tetap aktif saat bermain." }
+            manager.createNotificationChannel(channel)
+        }
+        val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, channelId)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+        }.setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentTitle("TOP BOOST aktif")
+            .setContentText("Panel otomatis sedang memantau Free Fire.")
+            .setOngoing(true)
+            .build()
+
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(
+                1001, notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+        } else {
+            startForeground(1001, notification)
+        }
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -397,6 +426,7 @@ class FloatingPanelService : Service() {
                 stopSelf(startId)
                 START_NOT_STICKY
             } else {
+                startPanelForeground()
                 if (panel == null) showPanel()
                 if (panel == null) {
                     Toast.makeText(this, "Panel tidak dapat dibuat. Periksa izin tampil di atas aplikasi.", Toast.LENGTH_LONG).show()
@@ -429,33 +459,73 @@ class FloatingPanelService : Service() {
     private fun updateGameState() {
         val now = System.currentTimeMillis()
         val usage = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-        // Recheck a rolling window so a short/missed UsageEvents batch cannot
-        // incorrectly hide the overlay while the game is still open.
-        val queryStart = (now - 60_000L).coerceAtLeast(0L)
+        val queryStart = (now - 5 * 60_000L).coerceAtLeast(0L)
         val events = usage.queryEvents(queryStart, now)
         val event = UsageEvents.Event()
-        var latestResumeTime = 0L
-        var detectedGame = gameForeground
+        var latestForegroundTime = 0L
+        var latestForegroundPackage = ""
+
+        // Use the newest foreground transition, not merely the newest FF event.
+        // This prevents showing the overlay after the user has left the game.
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
-            if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED) {
+            val foregroundEvent =
+                event.eventType == UsageEvents.Event.ACTIVITY_RESUMED ||
+                event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
+            if (foregroundEvent) {
                 val pkg = event.packageName.orEmpty()
-                // Ignore transient system UI and TOP BOOST itself. These can
-                // appear during overlay interactions and are not game exits.
                 if (pkg.isNotBlank() &&
-                    pkg != packageName &&
+                    // Keep TOP BOOST in the event stream: when the user
+                    // returns from Free Fire to this app, that transition must
+                    // immediately mark the game as no longer foreground.
                     pkg != "com.android.systemui" &&
                     pkg != "com.android.permissioncontroller" &&
                     pkg != "com.google.android.permissioncontroller" &&
-                    event.timeStamp >= latestResumeTime
+                    event.timeStamp >= latestForegroundTime
                 ) {
-                    latestResumeTime = event.timeStamp
-                    detectedGame = pkg == "com.dts.freefireth" ||
-                        pkg == "com.dts.freefiremax"
+                    latestForegroundTime = event.timeStamp
+                    latestForegroundPackage = pkg
                 }
             }
         }
-        if (latestResumeTime > 0L) gameForeground = detectedGame
+
+        val wasGameForeground = gameForeground
+        val latestEventIsRecent = latestForegroundTime > 0L &&
+            now - latestForegroundTime <= 20_000L
+
+        gameForeground = when {
+            latestForegroundPackage == "com.dts.freefireth" ||
+                latestForegroundPackage == "com.dts.freefiremax" -> true
+            // A recent foreground event from another app means the game is no
+            // longer in front. Do not let stale UsageStats override that fact.
+            latestEventIsRecent -> false
+            else -> {
+                // Some Android vendor ROMs omit ACTIVITY_RESUMED events.
+                // Use lastTimeUsed only when the event stream is stale/missing.
+                val recentStats = usage.queryUsageStats(
+                    UsageStatsManager.INTERVAL_DAILY,
+                    (now - 2 * 60_000L).coerceAtLeast(0L),
+                    now
+                )
+                val recentGame = recentStats
+                    .filter {
+                        it.packageName == "com.dts.freefireth" ||
+                            it.packageName == "com.dts.freefiremax"
+                    }
+                    .maxByOrNull { it.lastTimeUsed }
+                recentGame != null && now - recentGame.lastTimeUsed <= 20_000L
+            }
+        }
+
+        // Automatically open the full panel on the first detected game entry.
+        if (gameForeground && !wasGameForeground) {
+            expanded = true
+            Log.d("TOP-BOOST", "Free Fire entered foreground; opening panel")
+        }
+        Log.d(
+            "TOP-BOOST",
+            "Foreground package=$latestForegroundPackage game=$gameForeground expanded=$expanded"
+        )
         lastQueryTime = now
 
         val desiredVisibility = if (gameForeground) View.VISIBLE else View.GONE
@@ -467,13 +537,11 @@ class FloatingPanelService : Service() {
             if (currentPanel.visibility != panelVisibility) currentPanel.visibility = panelVisibility
         }
         if (gameForeground) {
-            if (macroEnabled) showMacroMarkers()
             if (crosshairEnabled) showCrosshair()
-            if (handler.hasCallbacks(simulatedFps).not()) handler.post(simulatedFps)
+            if (!handler.hasCallbacks(simulatedFps)) handler.post(simulatedFps)
         } else {
             handler.removeCallbacks(simulatedFps)
-            hideMacroMarkers()
-            macroControls?.visibility = View.GONE
+            // Safety: stop all repeating touch gestures immediately when Free Fire
             hideCrosshair()
             hideFireDragGuide()
             pingValueView?.text = "MONITORING • MENUNGGU GAME"
@@ -485,431 +553,177 @@ class FloatingPanelService : Service() {
         }
     }
 
-    private fun toggleMacro() {
-        macroEnabled = !macroEnabled
-        if (macroEnabled) {
-            if (macroViews.isEmpty()) addMacroMarker()
-            showMacroControls()
-            if (gameForeground) showMacroMarkers()
-            Toast.makeText(this, "Repeat Tap aktif. Geser bulatan ke posisi target; tahan untuk mengulang tap, lepaskan untuk berhenti.", Toast.LENGTH_LONG).show()
-        } else {
-            hideMacroMarkers()
-            macroControls?.visibility = View.GONE
-            Toast.makeText(this, "Repeat Tap dimatikan.", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun addMacroMarker() {
-        if (macroViews.size >= 3) {
-            Toast.makeText(this, "Maksimal 3 titik Repeat Tap.", Toast.LENGTH_SHORT).show()
-            return
-        }
-        val index = macroViews.size
-        val prefs = getSharedPreferences("macro_positions", MODE_PRIVATE)
-        val width = resources.displayMetrics.widthPixels
-        val height = resources.displayMetrics.heightPixels
-        val x = prefs.getInt("x_$index", (width * (0.38f + index * 0.12f)).toInt())
-        val y = prefs.getInt("y_$index", (height * 0.55f).toInt())
-        val marker = TextView(this).apply {
-            text = "M${index + 1}"
-            textSize = 12f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.argb(235, 78, 35, 125))
-                setStroke(dpMacro(2), Color.rgb(190, 135, 255))
-            }
-            elevation = dpMacro(8).toFloat()
-            visibility = View.GONE
-        }
-        val lp = WindowManager.LayoutParams(
-            dpMacro(macroSizeDp), dpMacro(macroSizeDp),
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            this.x = x.coerceIn(0, (width - dpMacro(macroSizeDp)).coerceAtLeast(0))
-            this.y = y.coerceIn(0, (height - dpMacro(macroSizeDp)).coerceAtLeast(0))
-        }
-        var downX = 0f
-        var downY = 0f
-        var startX = 0
-        var startY = 0
-        var moved = false
-        var repeatStarted = false
-        val holdToRepeat = Runnable {
-            if (!moved && macroEnabled && gameForeground) {
-                val macro = MacroAccessibilityService.active
-                if (macro != null) {
-                    repeatStarted = true
-                    macro.startRepeatTap(lp.x + lp.width / 2f, lp.y + lp.height / 2f, macroIntervalMs)
-                }
-            }
-        }
-        marker.setOnTouchListener { view, event ->
-            when (event.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    downX = event.rawX; downY = event.rawY
-                    startX = lp.x; startY = lp.y; moved = false; repeatStarted = false
-                    handler.removeCallbacks(holdToRepeat)
-                    handler.postDelayed(holdToRepeat, 280L)
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val dx = event.rawX - downX
-                    val dy = event.rawY - downY
-                    if (kotlin.math.abs(dx) > dpMacro(7) || kotlin.math.abs(dy) > dpMacro(7)) {
-                        if (!moved) {
-                            moved = true
-                            handler.removeCallbacks(holdToRepeat)
-                            if (repeatStarted) MacroAccessibilityService.active?.stopRepeatTap()
-                        }
-                    }
-                    if (moved) {
-                        lp.x = (startX + dx).toInt().coerceIn(0, (width - lp.width).coerceAtLeast(0))
-                        lp.y = (startY + dy).toInt().coerceIn(0, (height - lp.height).coerceAtLeast(0))
-                        try { windowManager.updateViewLayout(view, lp) } catch (_: Exception) { }
-                    }
-                    true
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    handler.removeCallbacks(holdToRepeat)
-                    if (repeatStarted) {
-                        MacroAccessibilityService.active?.stopRepeatTap()
-                    } else if (moved) {
-                        prefs.edit().putInt("x_$index", lp.x).putInt("y_$index", lp.y).apply()
-                    } else {
-                        val macro = MacroAccessibilityService.active
-                        if (macro == null) {
-                            Toast.makeText(this, "Aktifkan izin Aksesibilitas TOP BOOST untuk menjalankan Repeat Tap.", Toast.LENGTH_LONG).show()
-                            try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
-                        } else {
-                            macro.runMacro(lp.x + lp.width / 2f, lp.y + lp.height / 2f, macroIntervalMs)
-                        }
-                    }
-                    true
-                }
-                else -> false
-            }
-        }
-        macroViews.add(marker)
-        macroLayouts.add(lp)
-        if (macroEnabled && gameForeground) {
-            try { windowManager.addView(marker, lp); marker.visibility = View.VISIBLE } catch (_: Exception) { }
-        }
-    }
-
-    private fun dpMacro(value: Int): Int = (value * resources.displayMetrics.density).toInt()
-
-    private fun showMacroMarkers() {
-        if (!macroEnabled || !::windowManager.isInitialized) return
-        macroViews.forEachIndexed { index, view ->
-            if (view.parent == null) {
-                try {
-                    windowManager.addView(view, macroLayouts[index])
-                    view.visibility = View.VISIBLE
-                } catch (_: Exception) { }
-            } else view.visibility = View.VISIBLE
-        }
-    }
-
-    private fun hideMacroMarkers() {
-        macroViews.forEach { view ->
-            if (view.parent != null) {
-                try { windowManager.removeView(view) } catch (_: Exception) { }
-            }
-        }
-    }
-
-    private fun showMacroControls() {
-        if (macroControls != null) {
-            macroControls?.visibility = View.VISIBLE
-            return
-        }
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dpMacro(10), dpMacro(8), dpMacro(10), dpMacro(8))
-            background = GradientDrawable().apply {
-                setColor(Color.argb(245, 16, 13, 25))
-                cornerRadius = dpMacro(14).toFloat()
-                setStroke(dpMacro(1), Color.rgb(145, 85, 220))
-            }
-        }
-        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        fun smallButton(label: String, onClick: () -> Unit) = TextView(this).apply {
-            text = label; gravity = Gravity.CENTER; textSize = 10f
-            typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                setColor(Color.rgb(55, 38, 76)); cornerRadius = dpMacro(8).toFloat()
-                setStroke(dpMacro(1), Color.rgb(115, 76, 155))
-            }
-            setPadding(dpMacro(9), dpMacro(7), dpMacro(9), dpMacro(7))
-            setOnClickListener { onClick() }
-        }
-        top.addView(TextView(this).apply {
-            text = "REPEAT TAP  ${macroViews.size}/3"; setTextColor(Color.WHITE)
-            textSize = 11f; typeface = Typeface.DEFAULT_BOLD
-        }, LinearLayout.LayoutParams(0, dpMacro(34), 1f))
-        top.addView(smallButton("＋ BULATAN") { addMacroMarker() })
-        top.addView(smallButton("×") { toggleMacro() }.apply { setPadding(dpMacro(12), dpMacro(7), dpMacro(12), dpMacro(7)) },
-            LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dpMacro(5) })
-        box.addView(top)
-        val speedLabel = TextView(this).apply {
-            text = "ULANGAN SAAT DITAHAN  •  ${macroIntervalMs} ms"
-            setTextColor(Color.rgb(205, 170, 255)); textSize = 10f
-            setPadding(0, dpMacro(5), 0, 0)
-        }
-        box.addView(speedLabel)
-        val speed = SeekBar(this).apply {
-            max = 100
-            progress = ((500L - macroIntervalMs) * 100L / 455L).toInt().coerceIn(0, 100)
-            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(165, 95, 245))
-            thumbTintList = android.content.res.ColorStateList.valueOf(Color.rgb(210, 175, 255))
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                    macroIntervalMs = (500L - progress * 4.55).toLong().coerceIn(45L, 500L)
-                    speedLabel.text = "ULANGAN SAAT DITAHAN  •  ${macroIntervalMs} ms"
-                }
-                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
-                override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
-            })
-        }
-        box.addView(speed)
-        val sizeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        sizeRow.addView(TextView(this).apply {
-            text = "UKURAN BULATAN"; setTextColor(Color.WHITE); textSize = 10f
-        }, LinearLayout.LayoutParams(0, dpMacro(34), 1f))
-        sizeRow.addView(smallButton("−") { resizeMacroMarkers(-4) })
-        sizeRow.addView(smallButton("+") { resizeMacroMarkers(4) }.apply { }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dpMacro(5) })
-        box.addView(sizeRow)
-        val params = WindowManager.LayoutParams(
-            dpMacro(250), WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = dpMacro(112) }
-        try {
-            windowManager.addView(box, params)
-            macroControls = box
-        } catch (_: Exception) { }
-    }
-
-    private fun resizeMacroMarkers(delta: Int) {
-        macroSizeDp = (macroSizeDp + delta).coerceIn(32, 76)
-        macroViews.forEachIndexed { index, view ->
-            val lp = macroLayouts[index]
-            lp.width = dpMacro(macroSizeDp); lp.height = dpMacro(macroSizeDp)
-            try { if (view.parent != null) windowManager.updateViewLayout(view, lp) } catch (_: Exception) { }
-        }
-        getSharedPreferences("macro_positions", MODE_PRIVATE).edit().putInt("size", macroSizeDp).apply()
-    }
+    private fun dpOverlay(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun showPanel() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
-
+        val purple = Color.rgb(160, 92, 255)
+        val neon = Color.rgb(190, 130, 255)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(9), dp(8), dp(9), dp(8))
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(9), dp(12), dp(9))
             background = GradientDrawable().apply {
-                setColor(Color.argb(238, 16, 13, 25))
-                cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), Color.rgb(145, 85, 220))
+                setColor(Color.argb(246, 8, 15, 19))
+                cornerRadius = dp(17).toFloat()
+                setStroke(dp(2), purple)
             }
             visibility = View.GONE
         }
-        val controls = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val brand = TextView(this).apply {
+            text = "✦  TOP BOOST"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(neon); gravity = Gravity.CENTER
         }
-        val title = TextView(this).apply {
-            text = "⠿  TOP BOOST"
-            setTextColor(Color.WHITE)
-            textSize = 11f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setPadding(dp(5), 0, dp(7), 0)
+        header.addView(brand, LinearLayout.LayoutParams(0, dp(25), 1f))
+        val close = TextView(this).apply {
+            text = "×"; textSize = 22f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            setOnClickListener { expanded = false; root.visibility = View.GONE }
         }
-        controls.addView(title, LinearLayout.LayoutParams(dp(112), dp(42)))
+        header.addView(close, LinearLayout.LayoutParams(dp(34), dp(28)))
+        root.addView(header)
 
-        fun action(label: String, active: Boolean = false, onTap: () -> Unit): TextView {
-            return TextView(this).apply {
-                text = label
-                gravity = Gravity.CENTER
-                textSize = 10f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.WHITE)
-                background = GradientDrawable().apply {
-                    setColor(if (active) Color.rgb(91, 48, 139) else Color.rgb(43, 35, 55))
-                    cornerRadius = dp(10).toFloat()
-                    setStroke(dp(1), Color.rgb(91, 67, 119))
+        val body = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        fun feature(label: String, symbol: String, onTap: () -> Unit): TextView = TextView(this).apply {
+            text = "$symbol\n$label"; gravity = Gravity.CENTER; textSize = 9f
+            typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+            setPadding(dp(3), dp(4), dp(3), dp(4))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(17, 24, 29)); cornerRadius = dp(9).toFloat()
+                setStroke(dp(1), Color.rgb(67, 58, 84))
+            }
+            setOnClickListener { onTap() }
+        }
+        fun addGrid(parent: LinearLayout, items: List<Triple<String, String, () -> Unit>>) {
+            val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            for (rowIndex in 0..1) {
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+                for (column in 0..2) {
+                    val item = items[rowIndex * 3 + column]
+                    row.addView(feature(item.first, item.second, item.third),
+                        LinearLayout.LayoutParams(0, dp(57), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
                 }
-                setPadding(dp(7), 0, dp(7), 0)
-                setOnClickListener { onTap() }
+                grid.addView(row)
+            }
+            parent.addView(grid, LinearLayout.LayoutParams(0, dp(120), 3f))
+        }
+        fun item(label: String, symbol: String, onTap: () -> Unit) = Triple(label, symbol, onTap)
+        addGrid(body, listOf(
+            item("Profil\nGame", "♙") { Toast.makeText(this, "Profil game TOP BOOST", Toast.LENGTH_SHORT).show() },
+            item("Pengaturan\nUmum", "⚙") { Toast.makeText(this, "Pengaturan panel TOP BOOST", Toast.LENGTH_SHORT).show() },
+            item("Monitoring\nInfo", "◉") { pingValueView?.text = "MONITORING • berjalan" },
+            item("Crosshair\nAssistant", "⊕") {
+                crosshairEnabled = !crosshairEnabled
+                if (crosshairEnabled && gameForeground) { showCrosshair(); showCrosshairControls() }
+                else { hideCrosshair(); crosshairControls?.visibility = View.GONE }
+            },
+            item("Pengaturan\nSensitivity", "〰") { showFireDragControls() },
+            item("Skala\nResolusi", "▣") { Toast.makeText(this, "Skala resolusi mengikuti pengaturan game/perangkat.", Toast.LENGTH_SHORT).show() }
+        ))
+        val center = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            setPadding(dp(6), 0, dp(6), 0)
+        }
+        val stats = TextView(this).apply {
+            text = "RAM       FPS       CPU\n--%       --       --%"
+            gravity = Gravity.CENTER; textSize = 12f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(neon)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(10, 24, 25)); cornerRadius = dp(30).toFloat()
+                setStroke(dp(2), purple)
+            }
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+        }
+        center.addView(stats, LinearLayout.LayoutParams(dp(150), dp(76)))
+        val boost = TextView(this).apply {
+            text = if (boostEnabled) "⚡ BOOST AKTIF" else "⚡ BOOST"
+            gravity = Gravity.CENTER; textSize = 13f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                setColor(if (boostEnabled) Color.rgb(91, 48, 139) else Color.rgb(37, 22, 56))
+                cornerRadius = dp(12).toFloat(); setStroke(dp(2), neon)
+            }
+            setOnClickListener {
+                boostEnabled = !boostEnabled
+                text = if (boostEnabled) "⚡ BOOST AKTIF" else "⚡ BOOST"
+                pingValueView?.text = if (boostEnabled) "BOOST • optimasi panel aktif" else "BOOST • nonaktif"
+                Toast.makeText(this@FloatingPanelService,
+                    if (boostEnabled) "Mode optimasi panel aktif." else "Mode optimasi panel dimatikan.",
+                    Toast.LENGTH_SHORT).show()
             }
         }
-
-        val boost = action("⚡ BOOST") {
-            boostEnabled = !boostEnabled
-            if (boostEnabled) {
-                pingValueView?.text = "OPTIMASI PANEL AKTIF"
-                Toast.makeText(this@FloatingPanelService, "Aktivitas latar TOP BOOST dikurangi selama bermain.", Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(this@FloatingPanelService, "Optimasi panel dimatikan.", Toast.LENGTH_SHORT).show()
-            }
-        }
-        controls.addView(boost, LinearLayout.LayoutParams(dp(72), dp(40)).apply { marginEnd = dp(5) })
-
-        val drag = action("↗ FIRE DRAG") {
-            fireDragEnabled = true
-            if (gameForeground) showFireDragGuide()
-            showFireDragControls()
-        }
-        controls.addView(drag, LinearLayout.LayoutParams(dp(82), dp(40)).apply { marginEnd = dp(5) })
-
-        val cross = action("◎ CROSS") {
-            crosshairEnabled = !crosshairEnabled
-            if (crosshairEnabled && gameForeground) { showCrosshair(); showCrosshairControls() } else { hideCrosshair(); crosshairControls?.visibility = View.GONE }
-            Toast.makeText(this@FloatingPanelService,
-                if (crosshairEnabled) "Crosshair aktif." else "Crosshair dimatikan.",
-                Toast.LENGTH_SHORT).show()
-        }
-        controls.addView(cross, LinearLayout.LayoutParams(dp(68), dp(40)).apply { marginEnd = dp(5) })
-
-        val close = action("×") {
-            expanded = false
-            root.visibility = View.GONE
-        }
-        controls.addView(close, LinearLayout.LayoutParams(dp(34), dp(40)))
-        root.addView(controls)
-
-        val macroRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(5), 0, 0)
-        }
-        val macroButton = action("◎ REPEAT TAP") { toggleMacro() }
-        macroRow.addView(macroButton, LinearLayout.LayoutParams(dp(92), dp(34)))
-        macroRow.addView(TextView(this).apply {
-            text = "TAHAN UNTUK ULANG • LEPAS UNTUK STOP"
-            setTextColor(Color.rgb(205, 170, 255))
-            textSize = 9f
-            setPadding(dp(8), 0, 0, 0)
-        })
-        root.addView(macroRow)
-
+        center.addView(boost, LinearLayout.LayoutParams(dp(142), dp(43)).apply { topMargin = dp(7) })
+        body.addView(center, LinearLayout.LayoutParams(0, dp(120), 2f))
+        addGrid(body, listOf(
+            item("Kunci\nOrientasi", "⟳") { Toast.makeText(this, "Kunci orientasi: atur dari panel cepat Android.", Toast.LENGTH_SHORT).show() },
+            item("Tampilkan\nKoordinat", "◎") { Toast.makeText(this, "Koordinat sentuhan memerlukan izin/fitur tambahan.", Toast.LENGTH_SHORT).show() },
+            Triple("Tampilan\nSentuhan", "◌") { Toast.makeText(this, "Indikator sentuhan mengikuti pengaturan Android.", Toast.LENGTH_SHORT).show() },
+            item("Pembersih\nRAM", "♜") { System.gc(); Toast.makeText(this, "Permintaan pembersihan memori dikirim ke Android.", Toast.LENGTH_SHORT).show() },
+            item("Kembali ke\nAplikasi", "↶") {
+                expanded = false; root.visibility = View.GONE
+                packageManager.getLaunchIntentForPackage(packageName)?.let {
+                    it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(it)
+                }
+            },
+            item("Matikan\nAplikasi", "⏻") { stopSelf() }
+        ))
+        root.addView(body)
         pingValueView = TextView(this).apply {
-            text = "MONITORING • menunggu game"
-            setTextColor(Color.rgb(205, 170, 255))
-            textSize = 10f
-            setPadding(dp(5), dp(5), dp(5), 0)
+            text = "TOP BOOST • PANEL SIAP"; setTextColor(Color.rgb(174, 168, 190))
+            textSize = 9f; gravity = Gravity.CENTER; setPadding(0, dp(4), 0, 0)
         }
         root.addView(pingValueView)
 
         val panelPrefs = getSharedPreferences("floating_panel_position", MODE_PRIVATE)
         val layout = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            resources.displayMetrics.widthPixels - dp(12), WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = panelPrefs.getInt("x", dp(12)).coerceAtLeast(0)
-            y = panelPrefs.getInt("y", dp(48)).coerceAtLeast(0)
-        }
-
-        // Drag the expanded iOS-style floating dock by its TOP BOOST title.
-        var panelDownX = 0f
-        var panelDownY = 0f
-        var panelStartX = 0
-        var panelStartY = 0
-        var panelMoved = false
-        title.setOnTouchListener { view, event ->
+        ).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; x = 0; y = panelPrefs.getInt("y", dp(42)).coerceAtLeast(0) }
+        var downY = 0f; var startY = layout.y
+        brand.setOnTouchListener { _, event ->
             when (event.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    panelDownX = event.rawX
-                    panelDownY = event.rawY
-                    panelStartX = layout.x
-                    panelStartY = layout.y
-                    panelMoved = false
-                    true
-                }
+                MotionEvent.ACTION_DOWN -> { downY = event.rawY; startY = layout.y; true }
                 MotionEvent.ACTION_MOVE -> {
-                    val dx = event.rawX - panelDownX
-                    val dy = event.rawY - panelDownY
-                    if (kotlin.math.abs(dx) > dp(5) || kotlin.math.abs(dy) > dp(5)) panelMoved = true
-                    if (panelMoved) {
-                        val maxX = (resources.displayMetrics.widthPixels - root.width).coerceAtLeast(0)
-                        val maxY = (resources.displayMetrics.heightPixels - root.height).coerceAtLeast(0)
-                        layout.x = (panelStartX + dx).toInt().coerceIn(0, maxX)
-                        layout.y = (panelStartY + dy).toInt().coerceIn(0, maxY)
-                        try { windowManager.updateViewLayout(root, layout) } catch (_: Exception) { }
-                    }
+                    layout.y = (startY + event.rawY - downY).toInt().coerceAtLeast(0)
+                    try { windowManager.updateViewLayout(root, layout) } catch (_: Exception) { }
                     true
                 }
-                MotionEvent.ACTION_UP -> {
-                    if (panelMoved) {
-                        panelPrefs.edit().putInt("x", layout.x).putInt("y", layout.y).apply()
-                    }
-                    true
-                }
+                MotionEvent.ACTION_UP -> { panelPrefs.edit().putInt("y", layout.y).apply(); true }
                 else -> false
             }
         }
-
         try {
-            windowManager.addView(root, layout)
-            panel = root
-
+            windowManager.addView(root, layout); panel = root
             val bubble = TextView(this).apply {
-                text = "✦"
-                textSize = 22f
-                gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
+                text = "✦"; textSize = 22f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
                 background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(Color.rgb(111, 48, 190))
-                    setStroke(dp(2), Color.rgb(190, 135, 255))
+                    shape = GradientDrawable.OVAL; setColor(Color.rgb(111, 48, 190))
+                    setStroke(dp(2), neon)
                 }
-                elevation = dp(8).toFloat()
-                visibility = View.GONE
+                elevation = dp(8).toFloat(); visibility = View.GONE
                 contentDescription = "Buka atau tutup panel TOP BOOST"
             }
             val bubbleSize = dp(46)
             val bubbleLayout = WindowManager.LayoutParams(
-                bubbleSize, bubbleSize,
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                bubbleSize, bubbleSize, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT
-            ).apply {
-                gravity = Gravity.CENTER_VERTICAL or Gravity.END
-                x = dp(8)
-                y = 0
-            }
-            var downX = 0f
-            var downY = 0f
-            var startX = 0
-            var startY = 0
-            var dragged = false
+            ).apply { gravity = Gravity.CENTER_VERTICAL or Gravity.END; x = dp(8); y = 0 }
+            var downX = 0f; var bubbleDownY = 0f; var startX = 0; var bubbleStartY = 0; var dragged = false
             bubble.setOnTouchListener { view, event ->
                 when (event.action) {
                     MotionEvent.ACTION_DOWN -> {
-                        downX = event.rawX; downY = event.rawY
-                        startX = bubbleLayout.x; startY = bubbleLayout.y
-                        dragged = false
-                        true
+                        downX = event.rawX; bubbleDownY = event.rawY
+                        startX = bubbleLayout.x; bubbleStartY = bubbleLayout.y; dragged = false; true
                     }
                     MotionEvent.ACTION_MOVE -> {
-                        val dx = event.rawX - downX
-                        val dy = event.rawY - downY
+                        val dx = event.rawX - downX; val dy = event.rawY - bubbleDownY
                         if (kotlin.math.abs(dx) > dp(6) || kotlin.math.abs(dy) > dp(6)) dragged = true
                         if (dragged) {
-                            bubbleLayout.x = (startX - dx).toInt()
-                            bubbleLayout.y = (startY + dy).toInt()
+                            bubbleLayout.x = (startX - dx).toInt(); bubbleLayout.y = (bubbleStartY + dy).toInt()
                             try { windowManager.updateViewLayout(view, bubbleLayout) } catch (_: Exception) { }
                         }
                         true
@@ -924,10 +738,12 @@ class FloatingPanelService : Service() {
                     else -> false
                 }
             }
-            windowManager.addView(bubble, bubbleLayout)
-            floatingBubble = bubble
-        } catch (_: Exception) {
-            stopSelf()
+            windowManager.addView(bubble, bubbleLayout); floatingBubble = bubble
+        } catch (e: Exception) {
+            Log.e("TOP-BOOST", "Failed to attach floating panel window", e)
+            Toast.makeText(this, "Panel gagal ditampilkan: ${e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+            try { if (root.parent != null) windowManager.removeView(root) } catch (_: Exception) { }
+            panel = null; stopSelf()
         }
     }
 
@@ -935,9 +751,6 @@ class FloatingPanelService : Service() {
         serviceDestroyed = true
         handler.removeCallbacks(monitor)
         handler.removeCallbacks(simulatedFps)
-        hideMacroMarkers()
-        macroControls?.let { try { windowManager.removeView(it) } catch (_: Exception) { } }
-        macroControls = null
         fireDragControls?.let { view -> try { (view.parent as? LinearLayout)?.removeView(view) } catch (_: Exception) { } }
         fireDragControls = null
         hideCrosshair()
@@ -946,6 +759,7 @@ class FloatingPanelService : Service() {
         panel = null
         floatingBubble?.let { try { windowManager.removeView(it) } catch (_: Exception) { } }
         floatingBubble = null
+        stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
 }

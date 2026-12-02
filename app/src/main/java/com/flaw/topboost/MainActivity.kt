@@ -33,15 +33,12 @@ import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.geometry.Offset
-import kotlin.math.roundToInt
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -78,6 +75,113 @@ private fun TopBoostApp(activity: ComponentActivity) {
     var thermalLabel by remember { mutableStateOf("Memeriksa…") }
     var pingLabel by remember { mutableStateOf("Memeriksa…") }
     var message by remember { mutableStateOf("Pilih game yang ingin dimainkan.") }
+    var permissionStep by remember { mutableIntStateOf(0) }
+
+    var pendingGameLaunch by remember { mutableStateOf(false) }
+
+    fun startPanelService(): Boolean {
+        return try {
+            val serviceIntent = Intent(activity, FloatingPanelService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) activity.startForegroundService(serviceIntent)
+            else activity.startService(serviceIntent)
+            message = "Panel disiapkan. Membuka game…"
+            true
+        } catch (e: Exception) {
+            message = "Panel gagal disiapkan: ${e.javaClass.simpleName}. Periksa izin aplikasi."
+            android.widget.Toast.makeText(activity, message, android.widget.Toast.LENGTH_LONG).show()
+            false
+        }
+    }
+
+    fun launchSelectedGame() {
+        val pkg = if (selected == "Free Fire") FF_PACKAGE else MAX_PACKAGE
+        val intent = activity.packageManager.getLaunchIntentForPackage(pkg)
+        pendingGameLaunch = false
+        if (intent != null) {
+            message = "Membuka $selected… Panel akan muncul otomatis saat game aktif."
+            activity.startActivity(intent)
+        } else {
+            message = "$selected belum terpasang atau tidak tersedia di perangkat."
+        }
+    }
+
+    fun requestLaunchGame() {
+        pendingGameLaunch = true
+        try {
+            when {
+                !Settings.canDrawOverlays(activity) -> {
+                    permissionStep = 1
+                    message = "Izinkan TOP BOOST tampil di atas aplikasi lain. Setelah kembali, game dibuka otomatis."
+                    activity.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + activity.packageName)))
+                }
+                !hasUsageAccess(activity) -> {
+                    permissionStep = 2
+                    message = "Izinkan Akses penggunaan untuk TOP BOOST. Setelah kembali, game dibuka otomatis."
+                    activity.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                }
+                else -> {
+                    if (startPanelService()) {
+                        // Let Android create the foreground service and attach the
+                        // overlay windows before Free Fire takes the foreground.
+                        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
+                            { launchSelectedGame() }, 1000L
+                        )
+                    }
+                    else pendingGameLaunch = false
+                }
+            }
+        } catch (e: Exception) {
+            pendingGameLaunch = false
+            message = "Tidak bisa menyiapkan panel: ${e.javaClass.simpleName}."
+            android.widget.Toast.makeText(activity, message, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
+    // Continue automatically when Android returns from a permission screen.
+    DisposableEffect(activity, permissionStep) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                when (permissionStep) {
+                    1 -> {
+                        permissionStep = 0
+                        if (Settings.canDrawOverlays(activity)) {
+                            if (hasUsageAccess(activity)) {
+                                if (pendingGameLaunch && startPanelService()) {
+                                    // Avoid racing service startup against the game launch.
+                                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
+                                        { launchSelectedGame() }, 1000L
+                                    )
+                                }
+                            } else {
+                                permissionStep = 2
+                                message = "Langkah 2/2: izinkan Akses penggunaan. Setelah kembali, game dibuka otomatis."
+                                activity.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                            }
+                        } else {
+                            pendingGameLaunch = false
+                            message = "Izin overlay belum diberikan. Panel dan game belum dijalankan."
+                        }
+                    }
+                    2 -> {
+                        permissionStep = 0
+                        if (hasUsageAccess(activity)) {
+                            if (pendingGameLaunch && startPanelService()) {
+                                    // Avoid racing service startup against the game launch.
+                                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
+                                        { launchSelectedGame() }, 1000L
+                                    )
+                                }
+                        } else {
+                            pendingGameLaunch = false
+                            message = "Izin Akses penggunaan belum diberikan. Panel dan game belum dijalankan."
+                        }
+                    }
+                }
+            }
+        }
+        activity.lifecycle.addObserver(observer)
+        onDispose { activity.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(activity) {
         while (true) {
@@ -133,14 +237,7 @@ private fun TopBoostApp(activity: ComponentActivity) {
                         Text("Buka game resmi yang sudah terpasang di perangkat.", color = Muted, fontSize = 12.sp)
                         Spacer(Modifier.height(16.dp))
                         Button(onClick = {
-                            val pkg = if (selected == "Free Fire") FF_PACKAGE else MAX_PACKAGE
-                            val intent = activity.packageManager.getLaunchIntentForPackage(pkg)
-                            if (intent != null) {
-                                message = "Membuka $selected…"
-                                activity.startActivity(intent)
-                            } else {
-                                message = "$selected belum terpasang atau tidak tersedia di perangkat."
-                            }
+                            requestLaunchGame()
                         }, modifier = Modifier.fillMaxWidth().height(52.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Purple),
                             shape = RoundedCornerShape(14.dp)) {
@@ -153,38 +250,6 @@ private fun TopBoostApp(activity: ComponentActivity) {
                     }
                 }
                 Spacer(Modifier.height(14.dp))
-                OutlinedButton(onClick = {
-                    try {
-                        when {
-                            !Settings.canDrawOverlays(activity) -> {
-                                message = "LANGKAH 1/2: Izinkan TOP BOOST tampil di atas aplikasi lain. Setelah kembali, tekan AKTIFKAN lagi."
-                                val permissionIntent = Intent(
-                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                    Uri.parse("package:" + activity.packageName)
-                                )
-                                activity.startActivity(permissionIntent)
-                            }
-                            !hasUsageAccess(activity) -> {
-                                message = "LANGKAH 2/2: Cari TOP BOOST di Akses penggunaan aplikasi, lalu izinkan. Kembali dan tekan AKTIFKAN lagi."
-                                activity.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                            }
-                            else -> {
-                                val serviceIntent = Intent(activity, FloatingPanelService::class.java)
-                                activity.startService(serviceIntent)
-                                message = "PANEL AKTIF. Sekarang buka Free Fire; panel akan muncul otomatis."
-                                android.widget.Toast.makeText(activity, "TOP BOOST: layanan panel dijalankan.", android.widget.Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    } catch (e: Exception) {
-                        message = "Gagal mengaktifkan panel: ${e.javaClass.simpleName}. Periksa izin lalu coba lagi."
-                        android.widget.Toast.makeText(activity, message, android.widget.Toast.LENGTH_LONG).show()
-                    }
-                }, modifier = Modifier.fillMaxWidth().height(50.dp), border = BorderStroke(1.dp, Purple),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White), shape = RoundedCornerShape(14.dp)) {
-                    Icon(Icons.Default.Bolt, null, tint = Purple)
-                    Spacer(Modifier.width(8.dp))
-                    Text("AKTIFKAN PANEL OTOMATIS", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
                 Spacer(Modifier.height(20.dp))
                 Text("STATUS PERANGKAT • LIVE", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
@@ -263,11 +328,13 @@ private fun TopBoostApp(activity: ComponentActivity) {
                     }
                 }
                 Spacer(Modifier.height(22.dp))
-                Text("TOP BOOST  •  VERSION 1.0.5", color = Muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+                Text("TOP BOOST  •  VERSION ${BuildConfig.VERSION_NAME}", color = Muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
                 Spacer(Modifier.height(8.dp))
                     }
-                } else if (activeTab == "Sensivitas") {
+                } else if (activeTab == "Sensitivitas") {
                     SensitivityScreen()
+                } else if (activeTab == "Grafik MC") {
+                    MonitoringScreen()
                 } else {
                     ProfileScreen(activity)
                 }
@@ -283,48 +350,48 @@ private fun TopBoostApp(activity: ComponentActivity) {
 
 @Composable
 private fun IosTabBar(selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
-    var dragOffset by remember { mutableStateOf(Offset.Zero) }
     val tabs = listOf(
         Triple("Beranda", Icons.Default.Home, "Beranda"),
-        Triple("Sensivitas", Icons.Default.Tune, "Sensivitas"),
+        Triple("Sensitivitas", Icons.Default.Tune, "Sensitivitas"),
+        Triple("Grafik MC", Icons.Default.Memory, "Grafik MC"),
         Triple("Profil", Icons.Default.Person, "Profil")
     )
     Surface(
-        modifier = modifier
-            .offset { IntOffset(dragOffset.x.roundToInt(), dragOffset.y.roundToInt()) }
-            .pointerInput(Unit) {
-                detectDragGestures { change, dragAmount ->
-                    change.consume()
-                    dragOffset += dragAmount
-                }
-            }
-            .fillMaxWidth()
-            .height(76.dp),
+        modifier = modifier.fillMaxWidth().height(76.dp),
         color = Color(0xE91A1A20),
         shape = RoundedCornerShape(40.dp),
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
         shadowElevation = 18.dp
     ) {
-        Row(Modifier.fillMaxSize().padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
-            tabs.forEach { (label, icon, _) ->
-                val active = selected == label
-                Column(
-                    modifier = Modifier.weight(1f).fillMaxHeight()
-                        .background(
-                            if (active) Color(0xFF34313D) else Color.Transparent,
-                            RoundedCornerShape(34.dp)
-                        )
-                        .clickable { onSelect(label) }
-                        .padding(vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Icon(icon, contentDescription = label,
-                        tint = if (active) Color.White else Color(0xFFAAA7B1),
-                        modifier = Modifier.size(23.dp))
-                    Spacer(Modifier.height(3.dp))
-                    Text(label, color = if (active) Color.White else Color(0xFFAAA7B1),
-                        fontSize = 10.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium)
+        BoxWithConstraints(Modifier.fillMaxSize().padding(5.dp)) {
+            val itemWidth = maxWidth / 4
+            val selectedIndex = tabs.indexOfFirst { it.first == selected }.coerceAtLeast(0)
+            val indicatorX by animateDpAsState(
+                targetValue = itemWidth * selectedIndex,
+                animationSpec = tween(durationMillis = 230),
+                label = "tab-indicator"
+            )
+            Box(
+                Modifier.offset(x = indicatorX).width(itemWidth).fillMaxHeight()
+                    .background(Color(0xFF34313D), RoundedCornerShape(34.dp))
+            )
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                tabs.forEach { (label, icon, _) ->
+                    val active = selected == label
+                    Column(
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                            .clickable { onSelect(label) }
+                            .padding(vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(icon, contentDescription = label,
+                            tint = if (active) Color.White else Color(0xFFAAA7B1),
+                            modifier = Modifier.size(23.dp))
+                        Spacer(Modifier.height(3.dp))
+                        Text(label, color = if (active) Color.White else Color(0xFFAAA7B1),
+                            fontSize = 10.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium)
+                    }
                 }
             }
         }
@@ -574,8 +641,8 @@ private fun ProfileScreen(activity: ComponentActivity) {
                 Text("TOP BOOST", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
                 Text("Gaming Toolkit", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(14.dp))
-                Text("Versi aplikasi 1.0.8", color = Muted, fontSize = 12.sp)
-                Text("Android 11 atau lebih baru", color = Muted, fontSize = 12.sp)
+                Text("Versi aplikasi ${BuildConfig.VERSION_NAME}", color = Muted, fontSize = 12.sp)
+                Text("Android 12 atau lebih baru", color = Muted, fontSize = 12.sp)
             }
         }
         Spacer(Modifier.height(14.dp))
