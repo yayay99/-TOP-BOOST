@@ -266,6 +266,8 @@ private fun TopBoostApp(activity: ComponentActivity) {
                 Text("TOP BOOST  •  VERSION 1.0.5", color = Muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
                 Spacer(Modifier.height(8.dp))
                     }
+                } else if (activeTab == "Game") {
+                    GameScreen(activity)
                 } else if (activeTab == "Sensivitas") {
                     SensitivityScreen()
                 } else {
@@ -286,6 +288,7 @@ private fun IosTabBar(selected: String, onSelect: (String) -> Unit, modifier: Mo
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
     val tabs = listOf(
         Triple("Beranda", Icons.Default.Home, "Beranda"),
+        Triple("Game", Icons.Default.Gamepad, "Game"),
         Triple("Sensivitas", Icons.Default.Tune, "Sensivitas"),
         Triple("Profil", Icons.Default.Person, "Profil")
     )
