@@ -61,9 +61,49 @@ private const val FF_PACKAGE = "com.dts.freefireth"
 private const val MAX_PACKAGE = "com.dts.freefiremax"
 
 class MainActivity : ComponentActivity() {
+    private var overlayPermissionPrompted = false
+    private var usagePermissionPrompted = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent { TopBoostApp(this) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Start monitoring automatically after the user grants the required permissions.
+        // The panel itself stays hidden until Free Fire / Free Fire MAX is detected.
+        when {
+            !Settings.canDrawOverlays(this) -> {
+                if (!overlayPermissionPrompted) {
+                    overlayPermissionPrompted = true
+                    Toast.makeText(this, "Izinkan TOP BOOST tampil di atas aplikasi agar panel muncul otomatis.", Toast.LENGTH_LONG).show()
+                    try {
+                        startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                    } catch (e: Exception) {
+                        Toast.makeText(this, "Tidak dapat membuka izin overlay: ${e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+            !hasUsageAccess(this) -> {
+                if (!usagePermissionPrompted) {
+                    usagePermissionPrompted = true
+                    Toast.makeText(this, "Izinkan Akses penggunaan aplikasi agar TOP BOOST dapat mendeteksi game.", Toast.LENGTH_LONG).show()
+                    try {
+                        startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                    } catch (e: Exception) {
+                        Toast.makeText(this, "Tidak dapat membuka Akses penggunaan: ${e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+            else -> {
+                try {
+                    startService(Intent(this, FloatingPanelService::class.java))
+                } catch (e: Exception) {
+                    Toast.makeText(this, "Pemantauan otomatis gagal dimulai: ${e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
     }
 }
 
@@ -153,40 +193,6 @@ private fun TopBoostApp(activity: ComponentActivity) {
                     }
                 }
                 Spacer(Modifier.height(14.dp))
-                OutlinedButton(onClick = {
-                    try {
-                        when {
-                            !Settings.canDrawOverlays(activity) -> {
-                                message = "LANGKAH 1/2: Izinkan TOP BOOST tampil di atas aplikasi lain. Setelah kembali, tekan AKTIFKAN lagi."
-                                val permissionIntent = Intent(
-                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                    Uri.parse("package:" + activity.packageName)
-                                )
-                                activity.startActivity(permissionIntent)
-                            }
-                            !hasUsageAccess(activity) -> {
-                                message = "LANGKAH 2/2: Cari TOP BOOST di Akses penggunaan aplikasi, lalu izinkan. Kembali dan tekan AKTIFKAN lagi."
-                                activity.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                            }
-                            else -> {
-                                val serviceIntent = Intent(activity, FloatingPanelService::class.java)
-                                activity.startService(serviceIntent)
-                                // startService() only submits the request; the Service
-                                // performs the actual overlay creation and reports its result.
-                                message = "Permintaan aktivasi dikirim. Tunggu pesan layanan TOP BOOST untuk memastikan panel berhasil dibuat."
-                            }
-                        }
-                    } catch (e: Exception) {
-                        message = "Gagal mengaktifkan panel: ${e.javaClass.simpleName}. Periksa izin lalu coba lagi."
-                        android.widget.Toast.makeText(activity, message, android.widget.Toast.LENGTH_LONG).show()
-                    }
-                }, modifier = Modifier.fillMaxWidth().height(50.dp), border = BorderStroke(1.dp, Purple),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White), shape = RoundedCornerShape(14.dp)) {
-                    Icon(Icons.Default.Bolt, null, tint = Purple)
-                    Spacer(Modifier.width(8.dp))
-                    Text("AKTIFKAN PANEL OTOMATIS", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
-                Spacer(Modifier.height(8.dp))
                 OutlinedButton(onClick = {
                     try {
                         if (android.provider.Settings.System.canWrite(activity)) {
