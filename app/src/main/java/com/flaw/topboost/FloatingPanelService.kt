@@ -558,7 +558,10 @@ class FloatingPanelService : Service() {
                 }
             }
         }
+        val wasGameForeground = gameForeground
         if (latestResumeTime > 0L) gameForeground = detectedGame
+        if (gameForeground && !wasGameForeground) expanded = true
+        if (!gameForeground && wasGameForeground) expanded = false
         lastQueryTime = now
 
         val desiredVisibility = if (gameForeground) View.VISIBLE else View.GONE
