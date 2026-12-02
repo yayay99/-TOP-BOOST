@@ -36,6 +36,9 @@ class FloatingPanelService : Service() {
     private var boostEnabled = false
     private var gameForeground = false
     private var crosshairView: CrosshairOverlayView? = null
+    private var crosshairLayoutParams: WindowManager.LayoutParams? = null
+    private var crosshairScreenWidth = 0
+    private var crosshairScreenHeight = 0
     private var crosshairEnabled = false
     private val crosshairPrefs by lazy { getSharedPreferences("crosshair_settings", MODE_PRIVATE) }
     // Do not read Context-backed preferences before Android attaches this Service.
@@ -43,7 +46,7 @@ class FloatingPanelService : Service() {
     private var crosshairColorIndex = 0
     private var crosshairSize = 28f
     private var crosshairOpacity = 90
-    private val crosshairColors = intArrayOf(Color.WHITE, Color.CYAN, Color.RED, Color.YELLOW)
+    private val crosshairColors = intArrayOf(Color.RED, Color.rgb(64, 224, 208), Color.GREEN, Color.YELLOW, Color.WHITE, Color.BLACK)
     private var crosshairControls: LinearLayout? = null
     private var lastQueryTime = 0L
     private var pingValueView: TextView? = null
@@ -308,6 +311,29 @@ class FloatingPanelService : Service() {
             styles.addView(b,LinearLayout.LayoutParams(0,dpMacro(30),1f).apply { if(index>0) leftMargin=dpMacro(3) })
         }
         box.addView(styles)
+        box.addView(label("POSITION"))
+        val positionRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        fun positionButton(title: String, action: () -> Unit) = TextView(this).apply {
+            text = title
+            textSize = 10f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(43, 35, 55))
+                cornerRadius = dpMacro(7).toFloat()
+                setStroke(dpMacro(1), Color.rgb(115, 76, 155))
+            }
+            setOnClickListener { action() }
+        }
+        positionRow.addView(positionButton("↑") { moveCrosshairBy(0, -dpMacro(8)) }, LinearLayout.LayoutParams(0, dpMacro(30), 1f))
+        positionRow.addView(positionButton("←") { moveCrosshairBy(-dpMacro(8), 0) }, LinearLayout.LayoutParams(0, dpMacro(30), 1f).apply { leftMargin = dpMacro(3) })
+        positionRow.addView(positionButton("RESET") { resetCrosshairPosition() }, LinearLayout.LayoutParams(0, dpMacro(30), 1.5f).apply { leftMargin = dpMacro(3) })
+        positionRow.addView(positionButton("→") { moveCrosshairBy(dpMacro(8), 0) }, LinearLayout.LayoutParams(0, dpMacro(30), 1f).apply { leftMargin = dpMacro(3) })
+        positionRow.addView(positionButton("↓") { moveCrosshairBy(0, dpMacro(8)) }, LinearLayout.LayoutParams(0, dpMacro(30), 1f).apply { leftMargin = dpMacro(3) })
+        box.addView(positionRow)
         box.addView(label("UKURAN"))
         box.addView(SeekBar(this).apply {
             max=52; progress=(crosshairSize-12f).toInt()
@@ -333,7 +359,7 @@ class FloatingPanelService : Service() {
         val colors=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL }
         crosshairColors.forEachIndexed { index,color ->
             val b=TextView(this).apply {
-                text=listOf("PUTIH","CYAN","MERAH","KUNING")[index]; textSize=9f; gravity=Gravity.CENTER
+                text=listOf("MERAH","TIFFANY","HIJAU","KUNING","PUTIH","HITAM")[index]; textSize=8f; gravity=Gravity.CENTER
                 setTextColor(color); setOnClickListener {
                     crosshairColorIndex=index; crosshairPrefs.edit().putInt("color",index).apply(); crosshairView?.invalidate()
                 }
@@ -395,6 +421,9 @@ class FloatingPanelService : Service() {
         try {
             windowManager.addView(view, params)
             crosshairView = view
+            crosshairLayoutParams = params
+            crosshairScreenWidth = screen.widthPixels
+            crosshairScreenHeight = screen.heightPixels
         } catch (_: Exception) {
             crosshairEnabled = false
             Toast.makeText(this, "Crosshair tidak dapat ditampilkan.", Toast.LENGTH_SHORT).show()
@@ -404,13 +433,36 @@ class FloatingPanelService : Service() {
     private fun hideCrosshair() {
         crosshairView?.let { try { windowManager.removeView(it) } catch (_: Exception) { } }
         crosshairView = null
+        crosshairLayoutParams = null
+    }
+
+    private fun moveCrosshairBy(dx: Int, dy: Int) {
+        val view = crosshairView ?: return
+        val params = crosshairLayoutParams ?: return
+        params.x = (params.x + dx).coerceIn(0, (crosshairScreenWidth - params.width).coerceAtLeast(0))
+        params.y = (params.y + dy).coerceIn(0, (crosshairScreenHeight - params.height).coerceAtLeast(0))
+        try {
+            windowManager.updateViewLayout(view, params)
+            crosshairPrefs.edit().putInt("x", params.x).putInt("y", params.y).apply()
+        } catch (_: Exception) { }
+    }
+
+    private fun resetCrosshairPosition() {
+        val view = crosshairView ?: return
+        val params = crosshairLayoutParams ?: return
+        params.x = ((crosshairScreenWidth - params.width) / 2).coerceAtLeast(0)
+        params.y = ((crosshairScreenHeight - params.height) / 2).coerceAtLeast(0)
+        try {
+            windowManager.updateViewLayout(view, params)
+            crosshairPrefs.edit().putInt("x", params.x).putInt("y", params.y).apply()
+        } catch (_: Exception) { }
     }
 
     override fun onCreate() {
         super.onCreate()
         // Load preferences only after the Service has a valid Context.
         crosshairStyle = crosshairPrefs.getInt("style", 0).coerceIn(0, 6)
-        crosshairColorIndex = crosshairPrefs.getInt("color", 0).coerceIn(0, 3)
+        crosshairColorIndex = crosshairPrefs.getInt("color", 0).coerceIn(0, 5)
         crosshairSize = crosshairPrefs.getFloat("size", 28f).coerceIn(12f, 64f)
         crosshairOpacity = crosshairPrefs.getInt("opacity", 90).coerceIn(15, 100)
         val fireDragPrefs = getSharedPreferences("fire_drag_settings", MODE_PRIVATE)
