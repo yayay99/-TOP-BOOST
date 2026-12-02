@@ -1483,7 +1483,16 @@ class FloatingPanelService : Service() {
             setOnClickListener {
                 boostEnabled = !boostEnabled
                 pingValueView?.text = if (boostEnabled) "MODE RINGAN AKTIF • PEMERIKSAAN PANEL DIKURANGI" else "MODE RINGAN NONAKTIF"
-                Toast.makeText(this@FloatingPanelService, if (boostEnabled) "Mode ringan aktif." else "Mode ringan dimatikan.", Toast.LENGTH_SHORT).show()
+                // Apply the new monitoring interval immediately instead of waiting
+                // for the previous polling cycle to finish.
+                handler.removeCallbacks(monitor)
+                if (!serviceDestroyed) handler.post(monitor)
+                Toast.makeText(
+                    this@FloatingPanelService,
+                    if (boostEnabled) "Mode ringan aktif: pemantauan TOP BOOST dikurangi. Tidak mengubah FPS game secara langsung."
+                    else "Mode ringan dimatikan: pemantauan kembali normal.",
+                    Toast.LENGTH_LONG
+                ).show()
             }
         }
         center.addView(boost, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(5) })
