@@ -62,9 +62,6 @@ private const val FF_PACKAGE = "com.dts.freefireth"
 private const val MAX_PACKAGE = "com.dts.freefiremax"
 
 class MainActivity : ComponentActivity() {
-    private var overlayPermissionPrompted = false
-    private var usagePermissionPrompted = false
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent { TopBoostApp(this) }
@@ -72,37 +69,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        // Start monitoring automatically after the user grants the required permissions.
-        // The panel itself stays hidden until Free Fire / Free Fire MAX is detected.
-        when {
-            !Settings.canDrawOverlays(this) -> {
-                if (!overlayPermissionPrompted) {
-                    overlayPermissionPrompted = true
-                    Toast.makeText(this, "Izinkan TOP BOOST tampil di atas aplikasi agar panel muncul otomatis.", Toast.LENGTH_LONG).show()
-                    try {
-                        startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-                    } catch (e: Exception) {
-                        Toast.makeText(this, "Tidak dapat membuka izin overlay: ${e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
-                    }
-                }
-            }
-            !hasUsageAccess(this) -> {
-                if (!usagePermissionPrompted) {
-                    usagePermissionPrompted = true
-                    Toast.makeText(this, "Izinkan Akses penggunaan aplikasi agar TOP BOOST dapat mendeteksi game.", Toast.LENGTH_LONG).show()
-                    try {
-                        startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                    } catch (e: Exception) {
-                        Toast.makeText(this, "Tidak dapat membuka Akses penggunaan: ${e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
-                    }
-                }
-            }
-            else -> {
-                try {
-                    startService(Intent(this, FloatingPanelService::class.java))
-                } catch (e: Exception) {
-                    Toast.makeText(this, "Pemantauan otomatis gagal dimulai: ${e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
-                }
+        // Never launch Android Settings automatically from onResume. On some
+        // Android 12 builds that makes the app appear to close during startup.
+        // The user grants each special permission from the Profile screen.
+        if (Settings.canDrawOverlays(this) && hasUsageAccess(this)) {
+            try {
+                startService(Intent(this, FloatingPanelService::class.java))
+            } catch (e: Exception) {
+                Toast.makeText(this, "Pemantauan otomatis gagal dimulai: ${e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -485,6 +459,7 @@ private fun ProfileScreen(activity: ComponentActivity) {
     val deviceModel = remember { Build.MODEL }
     val deviceName = remember { "$deviceBrand $deviceModel".trim() }
     val overlayAllowed = Settings.canDrawOverlays(activity)
+    val usageAllowed = hasUsageAccess(activity)
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -523,30 +498,44 @@ private fun ProfileScreen(activity: ComponentActivity) {
         Spacer(Modifier.height(14.dp))
         Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
-                Text("IZIN PANEL MENGAMBANG", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(6.dp))
+                Text("IZIN PANEL OTOMATIS", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(8.dp))
                 Text(
-                    if (overlayAllowed) "Diizinkan" else "Belum diizinkan",
+                    "Tampil di atas aplikasi: ${if (overlayAllowed) "Diizinkan" else "Belum diizinkan"}",
                     color = if (overlayAllowed) Color(0xFF75D69A) else Color(0xFFFFC56B),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
+                    fontSize = 12.sp, fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    "Akses penggunaan: ${if (usageAllowed) "Diizinkan" else "Belum diizinkan"}",
+                    color = if (usageAllowed) Color(0xFF75D69A) else Color(0xFFFFC56B),
+                    fontSize = 12.sp, fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.height(10.dp))
                 OutlinedButton(
                     onClick = {
                         try {
-                            activity.startActivity(
-                                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + activity.packageName))
-                            )
-                        } catch (_: Exception) {
-                            activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + activity.packageName)))
+                            when {
+                                !Settings.canDrawOverlays(activity) -> activity.startActivity(
+                                    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + activity.packageName))
+                                )
+                                !hasUsageAccess(activity) -> activity.startActivity(
+                                    Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+                                )
+                                else -> {
+                                    activity.startService(Intent(activity, FloatingPanelService::class.java))
+                                    Toast.makeText(activity, "Panel otomatis siap mendeteksi Free Fire.", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        } catch (e: Exception) {
+                            Toast.makeText(activity, "Tidak dapat membuka pengaturan izin: ${e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
                     border = BorderStroke(1.dp, Purple),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
                 ) {
-                    Text("PENGATURAN IZIN APLIKASI")
+                    Text(if (!overlayAllowed) "IZINKAN TAMPIL DI ATAS APLIKASI" else if (!usageAllowed) "IZINKAN AKSES PENGGUNAAN" else "MULAI PANEL OTOMATIS")
                 }
             }
         }
