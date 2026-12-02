@@ -1225,7 +1225,35 @@ class FloatingPanelService : Service() {
         globalRow.addView(text("SENSITIVITY GLOBAL"), LinearLayout.LayoutParams(0, dpMacro(34), 1f))
         val globalSwitch = android.widget.Switch(this).apply {
             isChecked = globalMode
-            setOnCheckedChangeListener { _, checked -> globalMode = checked }
+            setOnCheckedChangeListener { _, checked ->
+                globalMode = checked
+                if (checked) {
+                    // Global mode mirrors the current ALL profile into LEFT and RIGHT.
+                    val all = stagedValues["all"] ?: (valueX to valueY)
+                    stagedValues["left"] = all
+                    stagedValues["right"] = all
+                    if (selectedSide != "all") {
+                        selectedSide = "all"
+                        valueX = all.first
+                        valueY = all.second
+                        tabButtons["all"]?.let { button ->
+                            button.background = GradientDrawable().apply {
+                                setColor(Color.rgb(91, 48, 139))
+                                cornerRadius = dpMacro(8).toFloat()
+                                setStroke(dpMacro(1), Color.rgb(115, 76, 155))
+                            }
+                        }
+                        tabButtons.filterKeys { it != "all" }.values.forEach { button ->
+                            button.background = GradientDrawable().apply {
+                                setColor(Color.rgb(43, 35, 55))
+                                cornerRadius = dpMacro(8).toFloat()
+                                setStroke(dpMacro(1), Color.rgb(115, 76, 155))
+                            }
+                        }
+                        refreshControls?.invoke()
+                    }
+                }
+            }
         }
         globalRow.addView(globalSwitch)
         box.addView(globalRow)
@@ -1295,7 +1323,14 @@ class FloatingPanelService : Service() {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 if (fromUser) valueY = 1f + progress / 20f
                 yLabel.text = "SENSITIVITY Y: %.2f".format(valueY)
-                if (fromUser) stagedValues[selectedSide] = valueX to valueY
+                if (fromUser) {
+                    stagedValues[selectedSide] = valueX to valueY
+                    if (globalMode) {
+                        stagedValues["all"] = valueX to valueY
+                        stagedValues["left"] = valueX to valueY
+                        stagedValues["right"] = valueX to valueY
+                    }
+                }
             }
             override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
             override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
@@ -1304,7 +1339,14 @@ class FloatingPanelService : Service() {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 if (fromUser) valueX = 1f + progress / 20f
                 xLabel.text = "SENSITIVITY X: %.2f".format(valueX)
-                if (fromUser) stagedValues[selectedSide] = valueX to valueY
+                if (fromUser) {
+                    stagedValues[selectedSide] = valueX to valueY
+                    if (globalMode) {
+                        stagedValues["all"] = valueX to valueY
+                        stagedValues["left"] = valueX to valueY
+                        stagedValues["right"] = valueX to valueY
+                    }
+                }
             }
             override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
             override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
@@ -1321,7 +1363,7 @@ class FloatingPanelService : Service() {
         box.addView(ySlider)
 
         box.addView(text(
-            "Mengubah X/Y membentuk kurva sentuhan atau menggeser titik sentuh. Nilai profil disimpan di TOP BOOST; belum diterapkan ke input game.",
+            "Profil X/Y disimpan di TOP BOOST. Global menyamakan nilai ALL, LEFT, dan RIGHT. Pengaturan ini belum mengubah sensitivitas sentuhan Free Fire secara langsung.",
             9f, Color.LTGRAY
         ).apply { setPadding(0, dpMacro(5), 0, dpMacro(5)) })
 
