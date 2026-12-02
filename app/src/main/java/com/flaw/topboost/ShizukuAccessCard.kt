@@ -38,6 +38,7 @@ fun ShizukuAccessCard(activity: ComponentActivity) {
     var permissionGranted by remember { mutableStateOf(false) }
     var serverUid by remember { mutableIntStateOf(-1) }
     var resultMessage by remember { mutableStateOf("Periksa koneksi Shizuku.") }
+    var testingAccess by remember { mutableStateOf(false) }
 
     fun refreshStatus() {
         val ready = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
@@ -148,6 +149,35 @@ fun ShizukuAccessCard(activity: ComponentActivity) {
                     },
                     color = Color.White
                 )
+            }
+            Spacer(Modifier.height(10.dp))
+            Button(
+                onClick = {
+                    if (!binderReady || !permissionGranted || testingAccess) return@Button
+                    testingAccess = true
+                    resultMessage = "Sedang menguji akses perintah Shizuku…"
+                    Thread {
+                        val testResult = runCatching {
+                            val process = Shizuku.newProcess(arrayOf("id"), null, null)
+                            val output = process.inputStream.bufferedReader().use { it.readText() }.trim()
+                            val error = process.errorStream.bufferedReader().use { it.readText() }.trim()
+                            val exitCode = process.waitFor()
+                            process.destroy()
+                            if (exitCode == 0 && output.isNotBlank()) "Tes berhasil: $output"
+                            else "Tes gagal (kode $exitCode): ${error.ifBlank { output }}"
+                        }.getOrElse { "Tes akses gagal: ${it.javaClass.simpleName}" }
+                        activity.runOnUiThread {
+                            testingAccess = false
+                            resultMessage = testResult
+                        }
+                    }.start()
+                },
+                enabled = binderReady && permissionGranted && !testingAccess,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF493064)),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(if (testingAccess) "MENGUJI AKSES…" else "UJI AKSES SHIZUKU", color = Color.White)
             }
             Spacer(Modifier.height(10.dp))
             Button(
