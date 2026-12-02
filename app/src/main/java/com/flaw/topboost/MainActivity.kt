@@ -121,23 +121,23 @@ private fun TopBoostApp(activity: ComponentActivity) {
     var message by remember { mutableStateOf("Pilih game yang ingin dimainkan.") }
 
     LaunchedEffect(activity) {
+        // Keep dashboard polling isolated: a device/API-specific metric failure
+        // must never take down the whole Activity during startup or permission return.
         while (true) {
-            // Pause device polling while TOP BOOST is backgrounded (for example,
-            // while Free Fire is open). This avoids periodic work during gameplay.
             if (activity.lifecycle.currentState.isAtLeast(
                     androidx.lifecycle.Lifecycle.State.RESUMED
                 )) {
-                networkLabel = readNetwork(activity)
-                memoryLabel = readMemory(activity)
-                refreshLabel = readRefreshRate(activity)
-                batteryLabel = readBattery(activity)
-                thermalLabel = readThermalStatus(activity)
-                // Internet test is only for the foreground dashboard, never a game booster.
-                pingLabel = withContext(Dispatchers.IO) { measureInternetLatency() }
-                delay(30000)
-            } else {
-                delay(30000)
+                try { networkLabel = runCatching { readNetwork(activity) }.getOrDefault("Tidak tersedia") } catch (_: Throwable) { networkLabel = "Tidak tersedia" }
+                try { memoryLabel = runCatching { readMemory(activity) }.getOrDefault("Tidak tersedia") } catch (_: Throwable) { memoryLabel = "Tidak tersedia" }
+                try { refreshLabel = runCatching { readRefreshRate(activity) }.getOrDefault("N/A") } catch (_: Throwable) { refreshLabel = "N/A" }
+                try { batteryLabel = runCatching { readBattery(activity) }.getOrDefault("N/A") } catch (_: Throwable) { batteryLabel = "N/A" }
+                try { thermalLabel = runCatching { readThermalStatus(activity) }.getOrDefault("Tidak tersedia") } catch (_: Throwable) { thermalLabel = "Tidak tersedia" }
+                // Avoid a network socket operation during first render/startup.
+                try {
+                    pingLabel = withContext(Dispatchers.IO) { runCatching { measureInternetLatency() }.getOrDefault("N/A") }
+                } catch (_: Throwable) { pingLabel = "N/A" }
             }
+            delay(30000)
         }
     }
 
