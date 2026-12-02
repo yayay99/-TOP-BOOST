@@ -69,16 +69,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        // Never launch Android Settings automatically from onResume. On some
-        // Android 12 builds that makes the app appear to close during startup.
-        // The user grants each special permission from the Profile screen.
-        if (Settings.canDrawOverlays(this) && hasUsageAccess(this)) {
-            try {
-                startService(Intent(this, FloatingPanelService::class.java))
-            } catch (e: Exception) {
-                Toast.makeText(this, "Pemantauan otomatis gagal dimulai: ${e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
-            }
-        }
+        // Do not start the overlay service from onResume. Android returns here
+        // immediately after the user grants overlay permission; starting the
+        // service at that exact transition can terminate the app on some
+        // Android 12 vendor builds. The Profile screen starts it explicitly
+        // only after both special permissions have been confirmed.
     }
 }
 
@@ -458,8 +453,16 @@ private fun ProfileScreen(activity: ComponentActivity) {
     }
     val deviceModel = remember { Build.MODEL }
     val deviceName = remember { "$deviceBrand $deviceModel".trim() }
-    val overlayAllowed = Settings.canDrawOverlays(activity)
-    val usageAllowed = hasUsageAccess(activity)
+    var permissionRefresh by remember { mutableIntStateOf(0) }
+    DisposableEffect(activity) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) permissionRefresh++
+        }
+        activity.lifecycle.addObserver(observer)
+        onDispose { activity.lifecycle.removeObserver(observer) }
+    }
+    val overlayAllowed = remember(permissionRefresh) { Settings.canDrawOverlays(activity) }
+    val usageAllowed = remember(permissionRefresh) { hasUsageAccess(activity) }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
