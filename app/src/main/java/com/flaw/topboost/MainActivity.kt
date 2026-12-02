@@ -77,15 +77,56 @@ private fun TopBoostApp(activity: ComponentActivity) {
     var message by remember { mutableStateOf("Pilih game yang ingin dimainkan.") }
     var permissionStep by remember { mutableIntStateOf(0) }
 
-    fun startPanelService() {
-        try {
+    var pendingGameLaunch by remember { mutableStateOf(false) }
+
+    fun startPanelService(): Boolean {
+        return try {
             val serviceIntent = Intent(activity, FloatingPanelService::class.java)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) activity.startForegroundService(serviceIntent)
             else activity.startService(serviceIntent)
-            message = "PANEL DIMINTA AKTIF. TOP BOOST tetap terbuka; buka Free Fire dari tombol BUKA GAME."
-            android.widget.Toast.makeText(activity, "TOP BOOST: panel otomatis disiapkan.", android.widget.Toast.LENGTH_SHORT).show()
+            message = "Panel disiapkan. Membuka game…"
+            true
         } catch (e: Exception) {
-            message = "Gagal mengaktifkan panel: ${e.javaClass.simpleName}. Periksa izin lalu coba lagi."
+            message = "Panel gagal disiapkan: ${e.javaClass.simpleName}. Periksa izin aplikasi."
+            android.widget.Toast.makeText(activity, message, android.widget.Toast.LENGTH_LONG).show()
+            false
+        }
+    }
+
+    fun launchSelectedGame() {
+        val pkg = if (selected == "Free Fire") FF_PACKAGE else MAX_PACKAGE
+        val intent = activity.packageManager.getLaunchIntentForPackage(pkg)
+        pendingGameLaunch = false
+        if (intent != null) {
+            message = "Membuka $selected… Panel akan muncul otomatis saat game aktif."
+            activity.startActivity(intent)
+        } else {
+            message = "$selected belum terpasang atau tidak tersedia di perangkat."
+        }
+    }
+
+    fun requestLaunchGame() {
+        pendingGameLaunch = true
+        try {
+            when {
+                !Settings.canDrawOverlays(activity) -> {
+                    permissionStep = 1
+                    message = "Izinkan TOP BOOST tampil di atas aplikasi lain. Setelah kembali, game dibuka otomatis."
+                    activity.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + activity.packageName)))
+                }
+                !hasUsageAccess(activity) -> {
+                    permissionStep = 2
+                    message = "Izinkan Akses penggunaan untuk TOP BOOST. Setelah kembali, game dibuka otomatis."
+                    activity.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                }
+                else -> {
+                    if (startPanelService()) launchSelectedGame()
+                    else pendingGameLaunch = false
+                }
+            }
+        } catch (e: Exception) {
+            pendingGameLaunch = false
+            message = "Tidak bisa menyiapkan panel: ${e.javaClass.simpleName}."
             android.widget.Toast.makeText(activity, message, android.widget.Toast.LENGTH_LONG).show()
         }
     }
@@ -98,18 +139,26 @@ private fun TopBoostApp(activity: ComponentActivity) {
                     1 -> {
                         permissionStep = 0
                         if (Settings.canDrawOverlays(activity)) {
-                            if (hasUsageAccess(activity)) startPanelService()
-                            else {
+                            if (hasUsageAccess(activity)) {
+                                if (pendingGameLaunch && startPanelService()) launchSelectedGame()
+                            } else {
                                 permissionStep = 2
-                                message = "LANGKAH 2/2: Izinkan Akses penggunaan untuk TOP BOOST."
+                                message = "Langkah 2/2: izinkan Akses penggunaan. Setelah kembali, game dibuka otomatis."
                                 activity.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
                             }
-                        } else message = "Izin overlay belum diberikan. Tekan AKTIFKAN PANEL OTOMATIS untuk mencoba lagi."
+                        } else {
+                            pendingGameLaunch = false
+                            message = "Izin overlay belum diberikan. Panel dan game belum dijalankan."
+                        }
                     }
                     2 -> {
                         permissionStep = 0
-                        if (hasUsageAccess(activity)) startPanelService()
-                        else message = "Izin Akses penggunaan belum diberikan. Panel belum dijalankan."
+                        if (hasUsageAccess(activity)) {
+                            if (pendingGameLaunch && startPanelService()) launchSelectedGame()
+                        } else {
+                            pendingGameLaunch = false
+                            message = "Izin Akses penggunaan belum diberikan. Panel dan game belum dijalankan."
+                        }
                     }
                 }
             }
@@ -172,14 +221,7 @@ private fun TopBoostApp(activity: ComponentActivity) {
                         Text("Buka game resmi yang sudah terpasang di perangkat.", color = Muted, fontSize = 12.sp)
                         Spacer(Modifier.height(16.dp))
                         Button(onClick = {
-                            val pkg = if (selected == "Free Fire") FF_PACKAGE else MAX_PACKAGE
-                            val intent = activity.packageManager.getLaunchIntentForPackage(pkg)
-                            if (intent != null) {
-                                message = "Membuka $selected…"
-                                activity.startActivity(intent)
-                            } else {
-                                message = "$selected belum terpasang atau tidak tersedia di perangkat."
-                            }
+                            requestLaunchGame()
                         }, modifier = Modifier.fillMaxWidth().height(52.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Purple),
                             shape = RoundedCornerShape(14.dp)) {
@@ -192,32 +234,6 @@ private fun TopBoostApp(activity: ComponentActivity) {
                     }
                 }
                 Spacer(Modifier.height(14.dp))
-                OutlinedButton(onClick = {
-                    try {
-                        when {
-                            !Settings.canDrawOverlays(activity) -> {
-                                permissionStep = 1
-                                message = "LANGKAH 1/2: Izinkan TOP BOOST tampil di atas aplikasi lain. Setelah kembali, proses dilanjutkan otomatis."
-                                activity.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + activity.packageName)))
-                            }
-                            !hasUsageAccess(activity) -> {
-                                permissionStep = 2
-                                message = "LANGKAH 2/2: Izinkan Akses penggunaan untuk TOP BOOST. Setelah kembali, panel dijalankan otomatis."
-                                activity.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                            }
-                            else -> startPanelService()
-                        }
-                    } catch (e: Exception) {
-                        permissionStep = 0
-                        message = "Gagal mengaktifkan panel: ${e.javaClass.simpleName}. Periksa izin lalu coba lagi."
-                        android.widget.Toast.makeText(activity, message, android.widget.Toast.LENGTH_LONG).show()
-                    }
-                }, modifier = Modifier.fillMaxWidth().height(50.dp), border = BorderStroke(1.dp, Purple),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White), shape = RoundedCornerShape(14.dp)) {
-                    Icon(Icons.Default.Bolt, null, tint = Purple)
-                    Spacer(Modifier.width(8.dp))
-                    Text("AKTIFKAN PANEL OTOMATIS", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
                 Spacer(Modifier.height(20.dp))
                 Text("STATUS PERANGKAT • LIVE", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
