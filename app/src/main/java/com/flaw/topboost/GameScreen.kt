@@ -152,6 +152,9 @@ internal fun GameScreen(activity: ComponentActivity, onProfile: () -> Unit, onSe
                             if (!usageAllowed) {
                                 notice = "Izinkan akses penggunaan agar panel mendeteksi game."
                                 activity.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                            } else if (!Settings.System.canWrite(activity)) {
+                                notice = "Izinkan TOP BOOST mengubah pengaturan sistem."
+                                activity.startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + activity.packageName)))
                             } else {
                                 try {
                                     activity.startService(Intent(activity, FloatingPanelService::class.java))
