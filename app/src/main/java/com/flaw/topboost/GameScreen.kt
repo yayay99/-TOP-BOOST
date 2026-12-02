@@ -113,7 +113,7 @@ internal fun GameScreen(activity: ComponentActivity) {
                             games.remove(game)
                             saveCustomGames()
                             if (selected == game.packageName) selected = games.first().packageName
-                            notice = "undefined dihapus dari daftar."
+                            notice = "${game.title} dihapus dari daftar."
                         }) { Icon(Icons.Default.Delete, "Hapus", tint = muted) }
                     } else {
                         Text(if (active) "DIPILIH" else "PILIH", color = if (active) purple else muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
