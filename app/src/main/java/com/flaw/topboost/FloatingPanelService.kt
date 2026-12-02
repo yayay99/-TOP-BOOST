@@ -715,154 +715,169 @@ class FloatingPanelService : Service() {
     private fun showPanel() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
-
         val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(9), dp(8), dp(9), dp(8))
-            background = GradientDrawable().apply {
-                setColor(Color.argb(238, 16, 13, 25))
-                cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), Color.rgb(145, 85, 220))
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.rgb(20, 15, 32), Color.rgb(8, 7, 15))).apply {
+                cornerRadius = dp(15).toFloat()
+                setStroke(dp(2), Color.rgb(164, 48, 255))
             }
+            elevation = dp(12).toFloat()
             visibility = View.GONE
         }
-        val controls = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val title = TextView(this).apply {
-            text = "⠿  TOP BOOST"
-            setTextColor(Color.WHITE)
-            textSize = 11f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setPadding(dp(5), 0, dp(7), 0)
-        }
-        controls.addView(title, LinearLayout.LayoutParams(dp(112), dp(42)))
-
-        fun action(label: String, active: Boolean = false, onTap: () -> Unit): TextView {
-            return TextView(this).apply {
-                text = label
-                gravity = Gravity.CENTER
-                textSize = 10f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.WHITE)
+        fun group() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
+        fun button(icon: String, label: String, tap: () -> Unit): LinearLayout {
+            val cell = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                isClickable = true; isFocusable = true
+                setOnClickListener { tap() }
+            }
+            cell.addView(TextView(this).apply {
+                text = icon; textSize = 16f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
                 background = GradientDrawable().apply {
-                    setColor(if (active) Color.rgb(91, 48, 139) else Color.rgb(43, 35, 55))
-                    cornerRadius = dp(10).toFloat()
-                    setStroke(dp(1), Color.rgb(91, 67, 119))
+                    shape = GradientDrawable.OVAL; setColor(Color.rgb(28, 23, 43))
+                    setStroke(dp(1), Color.rgb(107, 75, 139))
                 }
-                setPadding(dp(7), 0, dp(7), 0)
-                setOnClickListener { onTap() }
+            }, LinearLayout.LayoutParams(dp(33), dp(33)))
+            cell.addView(TextView(this).apply {
+                text = label; textSize = 7.5f; gravity = Gravity.CENTER; maxLines = 2
+                setTextColor(Color.WHITE); setPadding(0, dp(2), 0, 0)
+            }, LinearLayout.LayoutParams(-1, dp(25)))
+            return cell
+        }
+        fun grid(target: LinearLayout, items: List<Triple<String, String, () -> Unit>>) {
+            items.chunked(3).forEach { chunk ->
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+                chunk.forEach { item ->
+                    row.addView(button(item.first, item.second, item.third), LinearLayout.LayoutParams(0, dp(59), 1f))
+                }
+                repeat(3 - chunk.size) { row.addView(View(this), LinearLayout.LayoutParams(0, dp(59), 1f)) }
+                target.addView(row, LinearLayout.LayoutParams(-1, dp(59)))
             }
         }
+        fun openPage(action: String, fallback: String) {
+            try { startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            catch (_: Exception) { Toast.makeText(this, fallback, Toast.LENGTH_SHORT).show() }
+        }
 
-        val boost = action("⚡ BOOST") {
-            boostEnabled = !boostEnabled
-            if (boostEnabled) {
-                pingValueView?.text = "MODE RINGAN • PEMERIKSAAN PANEL DIKURANGI"
-                Toast.makeText(this@FloatingPanelService, "Mode ringan aktif: pemeriksaan panel dikurangi, bukan penambah FPS langsung.", Toast.LENGTH_SHORT).show()
-            } else {
-                pingValueView?.text = "MODE RINGAN NONAKTIF"
-                Toast.makeText(this@FloatingPanelService, "Mode ringan dimatikan.", Toast.LENGTH_SHORT).show()
+        val left = group()
+        grid(left, listOf(
+            Triple("☝", "Edit Mapping", { toggleMacro() }),
+            Triple("⚙", "Pengaturan\nUmum", { openPage(Settings.ACTION_DISPLAY_SETTINGS, "Pengaturan tidak tersedia.") }),
+            Triple("∿", "Monitoring\nInfo", {
+                val status = if (gameForeground) "GAME TERDETEKSI • PANEL AKTIF" else "MONITORING • MENUNGGU GAME"
+                pingValueView?.text = status
+                Toast.makeText(this, status, Toast.LENGTH_SHORT).show()
+            }),
+            Triple("⊕", "Crosshair\nAssistant", {
+                crosshairEnabled = !crosshairEnabled
+                if (crosshairEnabled && gameForeground) { showCrosshair(); showCrosshairControls() }
+                else { hideCrosshair(); crosshairControls?.visibility = View.GONE }
+                Toast.makeText(this, if (crosshairEnabled) "Crosshair aktif." else "Crosshair dimatikan.", Toast.LENGTH_SHORT).show()
+            }),
+            Triple("〰", "Pengaturan\nSensitivity", { showFireDragControls() }),
+            Triple("▣", "Skala\nResolusi", {
+                Toast.makeText(this, "Skala resolusi mengikuti pengaturan perangkat.", Toast.LENGTH_SHORT).show()
+                openPage(Settings.ACTION_DISPLAY_SETTINGS, "Pengaturan layar tidak tersedia.")
+            })
+        ))
+        left.layoutParams = LinearLayout.LayoutParams(0, dp(118), 1.2f)
+
+        val center = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            setPadding(dp(3), 0, dp(3), 0)
+        }
+        val metrics = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(17, 13, 28)); cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), Color.rgb(112, 48, 180))
+            }
+            setPadding(dp(3), dp(4), dp(3), dp(4))
+        }
+        val mem = android.app.ActivityManager.MemoryInfo()
+        (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(mem)
+        val ram = if (mem.totalMem > 0L) (((mem.totalMem - mem.availMem).toDouble() / mem.totalMem) * 100).toInt().coerceIn(0, 100) else 0
+        fun metric(name: String, value: String, color: Int) = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            addView(TextView(this@FloatingPanelService).apply {
+                text = value; textSize = 15f; typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER; setTextColor(color)
+            })
+            addView(TextView(this@FloatingPanelService).apply {
+                text = name; textSize = 8f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            })
+        }
+        metrics.addView(metric("RAM", "$ram%", Color.rgb(177, 66, 255)), LinearLayout.LayoutParams(0, dp(48), 1f))
+        metrics.addView(metric("FPS", "--", Color.WHITE), LinearLayout.LayoutParams(0, dp(48), 1f))
+        metrics.addView(metric("CPU", "--", Color.rgb(177, 66, 255)), LinearLayout.LayoutParams(0, dp(48), 1f))
+        center.addView(metrics, LinearLayout.LayoutParams(-1, dp(56)))
+        val boost = TextView(this).apply {
+            text = "🚀  BOOST"; textSize = 15f; typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.rgb(73, 20, 137), Color.rgb(126, 37, 207), Color.rgb(73, 20, 137))).apply {
+                cornerRadius = dp(12).toFloat(); setStroke(dp(2), Color.rgb(184, 83, 255))
+            }
+            setOnClickListener {
+                boostEnabled = !boostEnabled
+                pingValueView?.text = if (boostEnabled) "MODE RINGAN AKTIF • PEMERIKSAAN PANEL DIKURANGI" else "MODE RINGAN NONAKTIF"
+                Toast.makeText(this@FloatingPanelService, if (boostEnabled) "Mode ringan aktif." else "Mode ringan dimatikan.", Toast.LENGTH_SHORT).show()
             }
         }
-        controls.addView(boost, LinearLayout.LayoutParams(dp(72), dp(40)).apply { marginEnd = dp(5) })
+        center.addView(boost, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(5) })
+        center.layoutParams = LinearLayout.LayoutParams(0, dp(108), 1.35f)
 
-        val drag = action("↗ FIRE DRAG") {
-            fireDragEnabled = true
-            if (gameForeground) showFireDragGuide()
-            showFireDragControls()
-        }
-        controls.addView(drag, LinearLayout.LayoutParams(dp(82), dp(40)).apply { marginEnd = dp(5) })
+        val right = group()
+        grid(right, listOf(
+            Triple("🔒", "Kunci\nOrientasi", { openPage(Settings.ACTION_DISPLAY_SETTINGS, "Atur orientasi melalui sistem.") }),
+            Triple("◎", "Tampilkan\nKoordinat", { Toast.makeText(this, "Tampilan koordinat belum tersedia.", Toast.LENGTH_SHORT).show() }),
+            Triple("◌", "Tampilan\nSentuhan", { openPage(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS, "Opsi pengembang tidak tersedia.") }),
+            Triple("♧", "Pembersih\nRAM", {
+                val info = android.app.ActivityManager.MemoryInfo()
+                (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(info)
+                val freeMb = info.availMem / (1024L * 1024L)
+                Toast.makeText(this, "RAM tersedia: \${freeMb} MB. Android mengelola memori otomatis.", Toast.LENGTH_LONG).show()
+            }),
+            Triple("↩", "Kembali ke\nAplikasi", {
+                val launch = packageManager.getLaunchIntentForPackage("com.dts.freefireth")
+                    ?: packageManager.getLaunchIntentForPackage("com.dts.freefiremax")
+                if (launch != null) { launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(launch) }
+                else Toast.makeText(this, "Free Fire belum terpasang.", Toast.LENGTH_SHORT).show()
+            }),
+            Triple("⏻", "Matikan\nAplikasi", { stopSelf() })
+        ))
+        right.layoutParams = LinearLayout.LayoutParams(0, dp(118), 1.2f)
 
-        val cross = action("◎ CROSS") {
-            crosshairEnabled = !crosshairEnabled
-            if (crosshairEnabled && gameForeground) { showCrosshair(); showCrosshairControls() } else { hideCrosshair(); crosshairControls?.visibility = View.GONE }
-            Toast.makeText(this@FloatingPanelService,
-                if (crosshairEnabled) "Crosshair aktif." else "Crosshair dimatikan.",
-                Toast.LENGTH_SHORT).show()
-        }
-        controls.addView(cross, LinearLayout.LayoutParams(dp(68), dp(40)).apply { marginEnd = dp(5) })
+        root.addView(left, left.layoutParams)
+        root.addView(center, center.layoutParams)
+        root.addView(right, right.layoutParams)
+        pingValueView = TextView(this).apply { text = "MONITORING • menunggu game"; textSize = 1f; setTextColor(Color.TRANSPARENT) }
+        root.addView(pingValueView, LinearLayout.LayoutParams(1, 1))
 
-        val close = action("×") {
-            expanded = false
-            root.visibility = View.GONE
-        }
-        controls.addView(close, LinearLayout.LayoutParams(dp(34), dp(40)))
-        root.addView(controls)
-
-        val macroRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(5), 0, 0)
-        }
-        val macroButton = action("◎ REPEAT TAP") { toggleMacro() }
-        macroRow.addView(macroButton, LinearLayout.LayoutParams(dp(92), dp(34)))
-        macroRow.addView(TextView(this).apply {
-            text = "TAHAN UNTUK ULANG • LEPAS UNTUK STOP"
-            setTextColor(Color.rgb(205, 170, 255))
-            textSize = 9f
-            setPadding(dp(8), 0, 0, 0)
-        })
-        root.addView(macroRow)
-
-        pingValueView = TextView(this).apply {
-            text = "MONITORING • menunggu game"
-            setTextColor(Color.rgb(205, 170, 255))
-            textSize = 10f
-            setPadding(dp(5), dp(5), dp(5), 0)
-        }
-        root.addView(pingValueView)
-
-        val panelPrefs = getSharedPreferences("floating_panel_position", MODE_PRIVATE)
+        val prefs = getSharedPreferences("floating_panel_position", MODE_PRIVATE)
         val layout = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = panelPrefs.getInt("x", dp(12)).coerceAtLeast(0)
-            y = panelPrefs.getInt("y", dp(48)).coerceAtLeast(0)
-        }
+        ).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; x = 0; y = prefs.getInt("y", dp(90)).coerceAtLeast(0) }
 
-        // Drag the expanded iOS-style floating dock by its TOP BOOST title.
-        var panelDownX = 0f
-        var panelDownY = 0f
-        var panelStartX = 0
-        var panelStartY = 0
-        var panelMoved = false
-        title.setOnTouchListener { view, event ->
+        var downY = 0f
+        var startY = layout.y
+        var moved = false
+        metrics.setOnTouchListener { _, event ->
             when (event.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    panelDownX = event.rawX
-                    panelDownY = event.rawY
-                    panelStartX = layout.x
-                    panelStartY = layout.y
-                    panelMoved = false
-                    true
-                }
+                MotionEvent.ACTION_DOWN -> { downY = event.rawY; startY = layout.y; moved = false; true }
                 MotionEvent.ACTION_MOVE -> {
-                    val dx = event.rawX - panelDownX
-                    val dy = event.rawY - panelDownY
-                    if (kotlin.math.abs(dx) > dp(5) || kotlin.math.abs(dy) > dp(5)) panelMoved = true
-                    if (panelMoved) {
-                        val maxX = (resources.displayMetrics.widthPixels - root.width).coerceAtLeast(0)
-                        val maxY = (resources.displayMetrics.heightPixels - root.height).coerceAtLeast(0)
-                        layout.x = (panelStartX + dx).toInt().coerceIn(0, maxX)
-                        layout.y = (panelStartY + dy).toInt().coerceIn(0, maxY)
-                        try { windowManager.updateViewLayout(root, layout) } catch (_: Exception) { }
-                    }
+                    val dy = event.rawY - downY
+                    if (kotlin.math.abs(dy) > dp(5)) moved = true
+                    if (moved) { layout.y = (startY + dy).toInt().coerceAtLeast(0); try { windowManager.updateViewLayout(root, layout) } catch (_: Exception) { } }
                     true
                 }
-                MotionEvent.ACTION_UP -> {
-                    if (panelMoved) {
-                        panelPrefs.edit().putInt("x", layout.x).putInt("y", layout.y).apply()
-                    }
-                    true
-                }
+                MotionEvent.ACTION_UP -> { if (moved) prefs.edit().putInt("y", layout.y).apply(); true }
                 else -> false
             }
         }
@@ -870,72 +885,39 @@ class FloatingPanelService : Service() {
         try {
             windowManager.addView(root, layout)
             panel = root
-
             val bubble = TextView(this).apply {
-                text = "✦"
-                textSize = 22f
-                gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
+                text = "✦"; textSize = 22f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
                 background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(Color.rgb(111, 48, 190))
+                    shape = GradientDrawable.OVAL; setColor(Color.rgb(111, 48, 190))
                     setStroke(dp(2), Color.rgb(190, 135, 255))
                 }
-                elevation = dp(8).toFloat()
-                visibility = View.GONE
+                elevation = dp(8).toFloat(); visibility = View.GONE
                 contentDescription = "Buka atau tutup panel TOP BOOST"
             }
-            val bubbleSize = dp(46)
-            val bubbleLayout = WindowManager.LayoutParams(
-                bubbleSize, bubbleSize,
+            val bubbleLayout = WindowManager.LayoutParams(dp(46), dp(46),
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                PixelFormat.TRANSLUCENT
-            ).apply {
-                gravity = Gravity.CENTER_VERTICAL or Gravity.END
-                x = dp(8)
-                y = 0
-            }
+                PixelFormat.TRANSLUCENT).apply { gravity = Gravity.CENTER_VERTICAL or Gravity.END; x = dp(8); y = 0 }
             var downX = 0f
-            var downY = 0f
+            var bubbleDownY = 0f
             var startX = 0
-            var startY = 0
+            var bubbleStartY = 0
             var dragged = false
             bubble.setOnTouchListener { view, event ->
                 when (event.action) {
-                    MotionEvent.ACTION_DOWN -> {
-                        downX = event.rawX; downY = event.rawY
-                        startX = bubbleLayout.x; startY = bubbleLayout.y
-                        dragged = false
-                        true
-                    }
+                    MotionEvent.ACTION_DOWN -> { downX = event.rawX; bubbleDownY = event.rawY; startX = bubbleLayout.x; bubbleStartY = bubbleLayout.y; dragged = false; true }
                     MotionEvent.ACTION_MOVE -> {
-                        val dx = event.rawX - downX
-                        val dy = event.rawY - downY
+                        val dx = event.rawX - downX; val dy = event.rawY - bubbleDownY
                         if (kotlin.math.abs(dx) > dp(6) || kotlin.math.abs(dy) > dp(6)) dragged = true
-                        if (dragged) {
-                            bubbleLayout.x = (startX - dx).toInt()
-                            bubbleLayout.y = (startY + dy).toInt()
-                            try { windowManager.updateViewLayout(view, bubbleLayout) } catch (_: Exception) { }
-                        }
+                        if (dragged) { bubbleLayout.x = (startX - dx).toInt(); bubbleLayout.y = (bubbleStartY + dy).toInt(); try { windowManager.updateViewLayout(view, bubbleLayout) } catch (_: Exception) { } }
                         true
                     }
-                    MotionEvent.ACTION_UP -> {
-                        if (!dragged) {
-                            expanded = !expanded
-                            root.visibility = if (expanded && gameForeground) View.VISIBLE else View.GONE
-                        }
-                        true
-                    }
+                    MotionEvent.ACTION_UP -> { if (!dragged) { expanded = !expanded; root.visibility = if (expanded && gameForeground) View.VISIBLE else View.GONE }; true }
                     else -> false
                 }
             }
-            try {
-                windowManager.addView(bubble, bubbleLayout)
-                floatingBubble = bubble
-            } catch (bubbleError: Exception) {
-                // The bubble is the user's entry point to the panel. Do not report
-                // success if it could not be attached; fail activation cleanly.
+            try { windowManager.addView(bubble, bubbleLayout); floatingBubble = bubble }
+            catch (bubbleError: Exception) {
                 Log.e("TOP-BOOST", "Floating bubble could not be attached", bubbleError)
                 try { if (root.parent != null) windowManager.removeView(root) } catch (_: Exception) { }
                 panel = null
@@ -943,7 +925,7 @@ class FloatingPanelService : Service() {
             }
         } catch (e: Exception) {
             Log.e("TOP-BOOST", "Floating panel window could not be created", e)
-            Toast.makeText(this, "Jendela panel gagal dibuat: ${e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Jendela panel gagal dibuat: \${e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
             try { if (root.parent != null) windowManager.removeView(root) } catch (_: Exception) { }
             panel = null
         }
