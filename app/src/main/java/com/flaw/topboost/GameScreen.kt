@@ -15,7 +15,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Gamepad
-import androidx.compose.material.icons.filled.Settings as SettingsIcon
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -122,11 +121,11 @@ internal fun GameScreen(activity: ComponentActivity) {
                 }
                 Spacer(Modifier.height(7.dp))
                 OutlinedButton(onClick = {
-                    try { activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + chosen.packageName))) }
+                    try { activity.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + chosen.packageName))) }
                     catch (_: Exception) { notice = "Halaman info aplikasi tidak tersedia." }
                 }, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, purple),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
-                    Icon(SettingsIcon, null, tint = purple)
+                    Icon(Icons.Default.Settings, null, tint = purple)
                     Spacer(Modifier.width(7.dp))
                     Text("INFO APLIKASI")
                 }
