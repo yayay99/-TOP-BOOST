@@ -1499,7 +1499,7 @@ class FloatingPanelService : Service() {
         val right = group()
         grid(right, listOf(
             Triple("🔒", "Kunci\nOrientasi", { toggleOrientationLock() }),
-            Triple("◎", "Tampilkan\nKoordinat", { Toast.makeText(this, "Tampilan koordinat belum tersedia.", Toast.LENGTH_SHORT).show() }),
+            Triple("◎", "Tampilkan\nKoordinat", { openPage(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS, "Opsi pengembang tidak tersedia.") }),
             Triple("◌", "Tampilan\nSentuhan", { openPage(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS, "Opsi pengembang tidak tersedia.") }),
             Triple("♧", "Pembersih\nRAM", {
                 val info = android.app.ActivityManager.MemoryInfo()
