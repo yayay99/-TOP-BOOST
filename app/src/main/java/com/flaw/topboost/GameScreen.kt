@@ -2,6 +2,10 @@ package com.flaw.topboost
 
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.app.AppOpsManager
+import android.net.Uri
+import android.provider.Settings
+import android.os.Process
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
@@ -135,8 +139,30 @@ internal fun GameScreen(activity: ComponentActivity, onProfile: () -> Unit, onSe
                 Surface(color = purple, shape = RoundedCornerShape(36.dp),
                     modifier = Modifier.weight(1.65f).fillMaxHeight().clickable {
                         val launch = activity.packageManager.getLaunchIntentForPackage(chosen.packageName)
-                        if (launch != null) { activity.startActivity(launch); notice = "Membuka ${chosen.title}…" }
-                        else notice = "${chosen.title} belum terpasang."
+                        if (launch == null) {
+                            notice = "${chosen.title} belum terpasang."
+                        } else if (!Settings.canDrawOverlays(activity)) {
+                            notice = "Izinkan TOP BOOST tampil di atas aplikasi dahulu."
+                            activity.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + activity.packageName)))
+                        } else {
+                            val appOps = activity.getSystemService(android.content.Context.APP_OPS_SERVICE) as AppOpsManager
+                            val usageAllowed = appOps.checkOpNoThrow(
+                                AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), activity.packageName
+                            ) == AppOpsManager.MODE_ALLOWED
+                            if (!usageAllowed) {
+                                notice = "Izinkan akses penggunaan agar panel mendeteksi game."
+                                activity.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                            } else {
+                                try {
+                                    activity.startService(Intent(activity, FloatingPanelService::class.java))
+                                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    activity.startActivity(launch)
+                                    notice = "Panel TOP BOOST akan muncul saat game terbuka."
+                                } catch (e: Exception) {
+                                    notice = "Tidak dapat memulai panel: ${e.javaClass.simpleName}"
+                                }
+                            }
+                        }
                     }) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                         Icon(Icons.Default.Gamepad, null, tint = Color.White, modifier = Modifier.size(21.dp))
