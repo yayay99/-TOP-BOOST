@@ -86,8 +86,8 @@ class MainActivity : ComponentActivity() {
         // Do not start the overlay service from onResume. Android returns here
         // immediately after the user grants overlay permission; starting the
         // service at that exact transition can terminate the app on some
-        // Android 12 vendor builds. The Profile screen starts it explicitly
-        // only after both special permissions have been confirmed.
+        // Android 12 vendor builds. The Game screen starts it only after the
+        // required overlay, usage-access and system-settings permissions exist.
     }
 }
 
