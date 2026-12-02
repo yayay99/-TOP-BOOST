@@ -477,6 +477,7 @@ private fun ProfileScreen(activity: ComponentActivity) {
     }
     val overlayAllowed = remember(permissionRefresh) { Settings.canDrawOverlays(activity) }
     val usageAllowed = remember(permissionRefresh) { hasUsageAccess(activity) }
+    val writeSettingsAllowed = remember(permissionRefresh) { Settings.System.canWrite(activity) }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -528,31 +529,49 @@ private fun ProfileScreen(activity: ComponentActivity) {
                     color = if (usageAllowed) Color(0xFF75D69A) else Color(0xFFFFC56B),
                     fontSize = 12.sp, fontWeight = FontWeight.Bold
                 )
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    "Ubah pengaturan sistem: ${if (writeSettingsAllowed) "Diizinkan" else "Belum diizinkan"}",
+                    color = if (writeSettingsAllowed) Color(0xFF75D69A) else Color(0xFFFFC56B),
+                    fontSize = 12.sp, fontWeight = FontWeight.Bold
+                )
                 Spacer(Modifier.height(10.dp))
-                OutlinedButton(
-                    onClick = {
-                        try {
-                            when {
-                                !Settings.canDrawOverlays(activity) -> activity.startActivity(
-                                    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + activity.packageName))
-                                )
-                                !hasUsageAccess(activity) -> activity.startActivity(
-                                    Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
-                                )
-                                else -> {
-                                    activity.startService(Intent(activity, FloatingPanelService::class.java))
-                                    Toast.makeText(activity, "Panel otomatis siap mendeteksi Free Fire.", Toast.LENGTH_SHORT).show()
+                if (!overlayAllowed || !usageAllowed || !writeSettingsAllowed) {
+                    OutlinedButton(
+                        onClick = {
+                            try {
+                                when {
+                                    !Settings.canDrawOverlays(activity) -> activity.startActivity(
+                                        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + activity.packageName))
+                                    )
+                                    !hasUsageAccess(activity) -> activity.startActivity(
+                                        Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+                                    )
+                                    !Settings.System.canWrite(activity) -> activity.startActivity(
+                                        Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + activity.packageName))
+                                    )
                                 }
+                            } catch (e: Exception) {
+                                Toast.makeText(activity, "Tidak dapat membuka pengaturan izin: ${e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
                             }
-                        } catch (e: Exception) {
-                            Toast.makeText(activity, "Tidak dapat membuka pengaturan izin: ${e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    border = BorderStroke(1.dp, Purple),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
-                ) {
-                    Text(if (!overlayAllowed) "IZINKAN TAMPIL DI ATAS APLIKASI" else if (!usageAllowed) "IZINKAN AKSES PENGGUNAAN" else "MULAI PANEL OTOMATIS")
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        border = BorderStroke(1.dp, Purple),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                    ) {
+                        Text(
+                            when {
+                                !overlayAllowed -> "IZINKAN TAMPIL DI ATAS APLIKASI"
+                                !usageAllowed -> "IZINKAN AKSES PENGGUNAAN"
+                                else -> "IZINKAN UBAH PENGATURAN SISTEM"
+                            }
+                        )
+                    }
+                } else {
+                    Text(
+                        "Izin lengkap. Panel TOP BOOST akan muncul otomatis saat game dibuka dari menu Game.",
+                        color = Color(0xFF75D69A), fontSize = 11.sp, lineHeight = 16.sp
+                    )
                 }
             }
         }
