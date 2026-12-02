@@ -17,6 +17,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Gamepad
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -32,7 +34,7 @@ private data class BoostGame(val title: String, val packageName: String, val cus
 private data class InstalledGame(val title: String, val packageName: String)
 
 @Composable
-internal fun GameScreen(activity: ComponentActivity) {
+internal fun GameScreen(activity: ComponentActivity, onProfile: () -> Unit, onSettings: () -> Unit) {
     val games = remember {
         val saved = activity.getSharedPreferences("top_boost_games", 0).getStringSet("custom_games", emptySet()).orEmpty()
         val defaults = listOf(BoostGame("Free Fire", "com.dts.freefireth"), BoostGame("Free Fire MAX", "com.dts.freefiremax"))
@@ -126,16 +128,28 @@ internal fun GameScreen(activity: ComponentActivity) {
             if (notice.isNotBlank()) Text(notice, color = muted, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
         }
         Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-            .padding(start = 24.dp, end = 24.dp, bottom = 20.dp).height(64.dp),
-            color = purple, shape = RoundedCornerShape(36.dp), shadowElevation = 12.dp) {
-            Row(Modifier.fillMaxSize().clickable {
-                val launch = activity.packageManager.getLaunchIntentForPackage(chosen.packageName)
-                if (launch != null) { activity.startActivity(launch); notice = "Membuka ${chosen.title}…" }
-                else notice = "${chosen.title} belum terpasang."
-            }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                Icon(Icons.Default.Gamepad, null, tint = Color.White, modifier = Modifier.size(22.dp))
-                Spacer(Modifier.width(10.dp))
-                Text("Mulai Game", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            .padding(start = 24.dp, end = 24.dp, bottom = 20.dp).height(76.dp),
+            color = Color(0xFF1A1920), shape = RoundedCornerShape(40.dp),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = .06f)), shadowElevation = 12.dp) {
+            Row(Modifier.fillMaxSize().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Surface(color = purple, shape = RoundedCornerShape(36.dp),
+                    modifier = Modifier.weight(1.65f).fillMaxHeight().clickable {
+                        val launch = activity.packageManager.getLaunchIntentForPackage(chosen.packageName)
+                        if (launch != null) { activity.startActivity(launch); notice = "Membuka ${chosen.title}…" }
+                        else notice = "${chosen.title} belum terpasang."
+                    }) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                        Icon(Icons.Default.Gamepad, null, tint = Color.White, modifier = Modifier.size(21.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Text("Mulai Game", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Box(Modifier.weight(.55f).fillMaxHeight().clickable { onProfile() }, contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Person, "Profil", tint = Color.White, modifier = Modifier.size(27.dp))
+                }
+                Box(Modifier.weight(.55f).fillMaxHeight().clickable { onSettings() }, contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Settings, "Pengaturan", tint = Color.White, modifier = Modifier.size(27.dp))
+                }
             }
         }
     }
