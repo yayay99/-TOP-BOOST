@@ -8,7 +8,7 @@ android {
     compileSdk = 35
     defaultConfig {
         applicationId = "com.flaw.topboost"
-        minSdk = 30
+        minSdk = 29
         targetSdk = 35
         versionCode = 10
         versionName = "1.0.9"
