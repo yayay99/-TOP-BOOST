@@ -496,6 +496,7 @@ class FloatingPanelService : Service() {
         macroIntervalMs = macroPrefs.getLong("interval_ms", 180L).coerceIn(1L, 1000L)
         macroDurationMs = macroPrefs.getLong("duration_ms", 45L).coerceIn(1L, 1000L)
         macroActionMode = macroPrefs.getString("action_mode", "TAP") ?: "TAP"
+        macroSizeDp = getSharedPreferences("macro_positions", MODE_PRIVATE).getInt("size", 48).coerceIn(32, 76)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -608,7 +609,10 @@ class FloatingPanelService : Service() {
     private fun toggleMacro() {
         macroEnabled = !macroEnabled
         if (macroEnabled) {
-            if (macroViews.isEmpty()) addMacroMarker()
+            if (macroViews.isEmpty()) {
+                val count = getSharedPreferences("macro_positions", MODE_PRIVATE).getInt("count", 1).coerceIn(1, 3)
+                repeat(count) { addMacroMarker() }
+            }
             showMacroControls()
             if (gameForeground) showMacroMarkers()
             Toast.makeText(this, "Mapping aktif: geser M1–M3 ke posisi kontrol. Ketuk untuk tap; tahan untuk mengulang.", Toast.LENGTH_LONG).show()
@@ -721,6 +725,7 @@ class FloatingPanelService : Service() {
         }
         macroViews.add(marker)
         macroLayouts.add(lp)
+        prefs.edit().putInt("count", macroViews.size).putInt("size", macroSizeDp).apply()
         if (macroEnabled && gameForeground) {
             try { windowManager.addView(marker, lp); marker.visibility = View.VISIBLE } catch (_: Exception) { }
         }
