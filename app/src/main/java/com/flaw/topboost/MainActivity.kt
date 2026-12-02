@@ -32,7 +32,6 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -207,7 +206,7 @@ private fun TopBoostApp(activity: ComponentActivity) {
                     }
                 }, modifier = Modifier.fillMaxWidth().height(46.dp), border = BorderStroke(1.dp, Purple),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White), shape = RoundedCornerShape(14.dp)) {
-                    Icon(Icons.Default.Settings, null, tint = Purple)
+                    Icon(Icons.Default.Tune, null, tint = Purple)
                     Spacer(Modifier.width(8.dp))
                     Text("IZINKAN UBAH SETELAN SISTEM", fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 }
