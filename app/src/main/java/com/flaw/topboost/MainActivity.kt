@@ -120,7 +120,13 @@ private fun TopBoostApp(activity: ComponentActivity) {
                     activity.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
                 }
                 else -> {
-                    if (startPanelService()) launchSelectedGame()
+                    if (startPanelService()) {
+                        // Let Android create the foreground service and attach the
+                        // overlay windows before Free Fire takes the foreground.
+                        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
+                            { launchSelectedGame() }, 1000L
+                        )
+                    }
                     else pendingGameLaunch = false
                 }
             }
@@ -140,7 +146,12 @@ private fun TopBoostApp(activity: ComponentActivity) {
                         permissionStep = 0
                         if (Settings.canDrawOverlays(activity)) {
                             if (hasUsageAccess(activity)) {
-                                if (pendingGameLaunch && startPanelService()) launchSelectedGame()
+                                if (pendingGameLaunch && startPanelService()) {
+                                    // Avoid racing service startup against the game launch.
+                                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
+                                        { launchSelectedGame() }, 1000L
+                                    )
+                                }
                             } else {
                                 permissionStep = 2
                                 message = "Langkah 2/2: izinkan Akses penggunaan. Setelah kembali, game dibuka otomatis."
@@ -154,7 +165,12 @@ private fun TopBoostApp(activity: ComponentActivity) {
                     2 -> {
                         permissionStep = 0
                         if (hasUsageAccess(activity)) {
-                            if (pendingGameLaunch && startPanelService()) launchSelectedGame()
+                            if (pendingGameLaunch && startPanelService()) {
+                                    // Avoid racing service startup against the game launch.
+                                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
+                                        { launchSelectedGame() }, 1000L
+                                    )
+                                }
                         } else {
                             pendingGameLaunch = false
                             message = "Izin Akses penggunaan belum diberikan. Panel dan game belum dijalankan."
