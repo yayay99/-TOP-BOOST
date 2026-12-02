@@ -70,7 +70,16 @@ class FloatingPanelService : Service() {
             } finally {
                 if (!serviceDestroyed) {
                     handler.removeCallbacks(this)
-                    handler.postDelayed(this, if (gameForeground && boostEnabled) 30000L else if (gameForeground) 10000L else 6000L)
+                    val delayMs = when {
+                        !gameForeground -> 6000L
+                        boostEnabled -> 30000L
+                        else -> when (monitoringPrefs.getString("refresh_level", "BALANCED")) {
+                            "LOW" -> 15000L
+                            "HIGH" -> 3000L
+                            else -> 8000L
+                        }
+                    }
+                    handler.postDelayed(this, delayMs)
                 }
             }
         }
@@ -130,6 +139,8 @@ class FloatingPanelService : Service() {
     private val sensitivityPrefs by lazy { getSharedPreferences("sensitivity_xy", MODE_PRIVATE) }
     private var generalControls: LinearLayout? = null
     private var orientationLocked = false
+    private var monitoringControls: LinearLayout? = null
+    private val monitoringPrefs by lazy { getSharedPreferences("monitoring_settings", MODE_PRIVATE) }
 
     private inner class FireDragGuideOverlay(context: Context) : View(context) {
         private val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -570,6 +581,7 @@ class FloatingPanelService : Service() {
             fireDragControls?.visibility = View.GONE
             sensitivityControls?.visibility = View.GONE
             generalControls?.visibility = View.GONE
+            monitoringControls?.visibility = View.GONE
             if (boostEnabled) {
                 boostEnabled = false
                 (panel?.findViewWithTag<Button>("top_boost_button"))?.text = "⚡ BOOST"
@@ -797,6 +809,111 @@ class FloatingPanelService : Service() {
             try { if (view.parent != null) windowManager.updateViewLayout(view, lp) } catch (_: Exception) { }
         }
         getSharedPreferences("macro_positions", MODE_PRIVATE).edit().putInt("size", macroSizeDp).apply()
+    }
+
+    private fun showMonitoringControls() {
+        monitoringControls?.let { it.visibility = View.VISIBLE; return }
+        val prefs = monitoringPrefs
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dpMacro(10), dpMacro(8), dpMacro(10), dpMacro(8))
+            background = GradientDrawable().apply {
+                setColor(Color.argb(248, 16, 13, 25))
+                cornerRadius = dpMacro(14).toFloat()
+                setStroke(dpMacro(1), Color.rgb(145, 85, 220))
+            }
+        }
+        val heading = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        heading.addView(TextView(this).apply {
+            text = "MONITORING INFO"
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+        }, LinearLayout.LayoutParams(0, dpMacro(30), 1f))
+        heading.addView(TextView(this).apply {
+            text = "×"; textSize = 18f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            setOnClickListener { monitoringControls?.visibility = View.GONE }
+        }, LinearLayout.LayoutParams(dpMacro(30), dpMacro(30)))
+        box.addView(heading)
+        box.addView(TextView(this).apply {
+            text = "LEVEL REFRESH RATE"
+            textSize = 10f
+            setTextColor(Color.rgb(205, 170, 255))
+            setPadding(0, dpMacro(4), 0, dpMacro(5))
+        })
+        val currentLevel = prefs.getString("refresh_level", "BALANCED") ?: "BALANCED"
+        val levelButtons = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val levelViews = mutableMapOf<String, TextView>()
+        fun selectLevel(level: String) {
+            prefs.edit().putString("refresh_level", level).apply()
+            levelViews.forEach { (key, view) ->
+                view.background = GradientDrawable().apply {
+                    setColor(if (key == level) Color.rgb(91, 48, 139) else Color.rgb(43, 35, 55))
+                    cornerRadius = dpMacro(8).toFloat()
+                    setStroke(dpMacro(1), Color.rgb(115, 76, 155))
+                }
+            }
+            handler.removeCallbacks(monitor)
+            handler.post(monitor)
+        }
+        listOf("LOW" to "LOW", "BALANCED" to "BALANCED", "HIGH" to "HIGH").forEach { (key, label) ->
+            val item = TextView(this).apply {
+                text = label
+                textSize = 9f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                background = GradientDrawable().apply {
+                    setColor(if (key == currentLevel) Color.rgb(91, 48, 139) else Color.rgb(43, 35, 55))
+                    cornerRadius = dpMacro(8).toFloat()
+                    setStroke(dpMacro(1), Color.rgb(115, 76, 155))
+                }
+                setOnClickListener { selectLevel(key) }
+            }
+            levelViews[key] = item
+            levelButtons.addView(item, LinearLayout.LayoutParams(0, dpMacro(32), 1f).apply {
+                if (key != "LOW") leftMargin = dpMacro(5)
+            })
+        }
+        box.addView(levelButtons)
+
+        fun addToggle(title: String, key: String, default: Boolean) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            row.addView(TextView(this).apply {
+                text = title
+                textSize = 10f
+                setTextColor(Color.WHITE)
+            }, LinearLayout.LayoutParams(0, dpMacro(32), 1f))
+            row.addView(android.widget.Switch(this).apply {
+                isChecked = prefs.getBoolean(key, default)
+                setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean(key, checked).apply() }
+            })
+            box.addView(row)
+        }
+        addToggle("SHOW CPU MONITORING", "cpu", true)
+        addToggle("SHOW RAM MONITORING", "ram", true)
+        addToggle("SHOW BATTERY MONITORING", "battery", true)
+        addToggle("SHOW TEMPERATURE MONITORING", "temperature", false)
+        addToggle("SHOW FPS MONITORING", "fps", true)
+        addToggle("SHOW TIME MONITORING", "time", true)
+        box.addView(TextView(this).apply {
+            text = "Refresh lebih tinggi dapat menambah beban pemantauan. FPS perangkat mungkin tidak tersedia di semua versi Android."
+            textSize = 9f
+            setTextColor(Color.LTGRAY)
+            setPadding(0, dpMacro(5), 0, 0)
+        })
+        try {
+            panel?.addView(box, 1)
+            monitoringControls = box
+        } catch (_: Exception) { }
     }
 
     private fun showGeneralControls() {
@@ -1157,11 +1274,7 @@ class FloatingPanelService : Service() {
         grid(left, listOf(
             Triple("☝", "Edit Mapping", { toggleMacro() }),
             Triple("⚙", "Pengaturan\nUmum", { showGeneralControls() }),
-            Triple("∿", "Monitoring\nInfo", {
-                val status = if (gameForeground) "GAME TERDETEKSI • PANEL AKTIF" else "MONITORING • MENUNGGU GAME"
-                pingValueView?.text = status
-                Toast.makeText(this, status, Toast.LENGTH_SHORT).show()
-            }),
+            Triple("∿", "Monitoring\nInfo", { showMonitoringControls() }),
             Triple("⊕", "Crosshair\nAssistant", {
                 crosshairEnabled = !crosshairEnabled
                 if (crosshairEnabled && gameForeground) { showCrosshair(); showCrosshairControls() }
