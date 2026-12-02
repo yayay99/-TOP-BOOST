@@ -167,8 +167,15 @@ private fun TopBoostApp(activity: ComponentActivity) {
                             }
                             else -> {
                                 val serviceIntent = Intent(activity, FloatingPanelService::class.java)
-                                activity.startService(serviceIntent)
-                                message = "PANEL AKTIF. Sekarang buka Free Fire; panel akan muncul otomatis."
+                                // Android 8+ requires foreground services to be started
+                                // through startForegroundService; the service immediately
+                                // promotes itself in onStartCommand().
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                    activity.startForegroundService(serviceIntent)
+                                } else {
+                                    activity.startService(serviceIntent)
+                                }
+                                message = "PERMINTAAN PANEL TERKIRIM. TOP BOOST tetap terbuka; jika layanan gagal, pesan error akan ditampilkan."
                                 android.widget.Toast.makeText(activity, "TOP BOOST: layanan panel dijalankan.", android.widget.Toast.LENGTH_SHORT).show()
                             }
                         }
