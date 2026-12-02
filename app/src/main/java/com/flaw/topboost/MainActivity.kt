@@ -185,6 +185,30 @@ private fun TopBoostApp(activity: ComponentActivity) {
                     Spacer(Modifier.width(8.dp))
                     Text("AKTIFKAN PANEL OTOMATIS", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = {
+                    try {
+                        if (android.provider.Settings.System.canWrite(activity)) {
+                            message = "Izin mengubah setelan sistem sudah aktif."
+                            android.widget.Toast.makeText(activity, message, android.widget.Toast.LENGTH_SHORT).show()
+                        } else {
+                            message = "Izinkan TOP BOOST mengubah setelan sistem pada halaman berikutnya."
+                            val intent = Intent(
+                                android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                                Uri.parse("package:" + activity.packageName)
+                            )
+                            activity.startActivity(intent)
+                        }
+                    } catch (e: Exception) {
+                        message = "Tidak dapat membuka izin setelan sistem: ${e.javaClass.simpleName}"
+                        android.widget.Toast.makeText(activity, message, android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }, modifier = Modifier.fillMaxWidth().height(46.dp), border = BorderStroke(1.dp, Purple),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White), shape = RoundedCornerShape(14.dp)) {
+                    Icon(Icons.Default.Settings, null, tint = Purple)
+                    Spacer(Modifier.width(8.dp))
+                    Text("IZINKAN UBAH SETELAN SISTEM", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                }
                 Spacer(Modifier.height(20.dp))
                 Text("STATUS PERANGKAT • LIVE", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
