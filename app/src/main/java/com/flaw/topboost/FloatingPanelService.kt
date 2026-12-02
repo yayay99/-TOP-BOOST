@@ -838,17 +838,18 @@ class FloatingPanelService : Service() {
             }
             parent.addView(grid, LinearLayout.LayoutParams(0, dp(120), 3f))
         }
+        fun item(label: String, symbol: String, onTap: () -> Unit) = Triple(label, symbol, onTap)
         addGrid(body, listOf(
-            Triple("Edit\nMapping", "♙") { showMacroControls() },
-            Triple("Pengaturan\nUmum", "⚙") { Toast.makeText(this, "Pengaturan panel TOP BOOST", Toast.LENGTH_SHORT).show() },
-            Triple("Monitoring\nInfo", "◉") { pingValueView?.text = "MONITORING • berjalan" },
-            Triple("Crosshair\nAssistant", "⊕") {
+            item("Edit\nMapping", "♙") { showMacroControls() },
+            item("Pengaturan\nUmum", "⚙") { Toast.makeText(this, "Pengaturan panel TOP BOOST", Toast.LENGTH_SHORT).show() },
+            item("Monitoring\nInfo", "◉") { pingValueView?.text = "MONITORING • berjalan" },
+            item("Crosshair\nAssistant", "⊕") {
                 crosshairEnabled = !crosshairEnabled
                 if (crosshairEnabled && gameForeground) { showCrosshair(); showCrosshairControls() }
                 else { hideCrosshair(); crosshairControls?.visibility = View.GONE }
             },
-            Triple("Pengaturan\nSensitivity", "〰") { showFireDragControls() },
-            Triple("Skala\nResolusi", "▣") { Toast.makeText(this, "Skala resolusi mengikuti pengaturan game/perangkat.", Toast.LENGTH_SHORT).show() }
+            item("Pengaturan\nSensitivity", "〰") { showFireDragControls() },
+            item("Skala\nResolusi", "▣") { Toast.makeText(this, "Skala resolusi mengikuti pengaturan game/perangkat.", Toast.LENGTH_SHORT).show() }
         ))
         val center = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
@@ -885,17 +886,17 @@ class FloatingPanelService : Service() {
         center.addView(boost, LinearLayout.LayoutParams(dp(142), dp(43)).apply { topMargin = dp(7) })
         body.addView(center, LinearLayout.LayoutParams(0, dp(120), 2f))
         addGrid(body, listOf(
-            Triple("Kunci\nOrientasi", "⟳") { Toast.makeText(this, "Kunci orientasi: atur dari panel cepat Android.", Toast.LENGTH_SHORT).show() },
-            Triple("Tampilkan\nKoordinat", "◎") { Toast.makeText(this, "Koordinat sentuhan memerlukan izin/fitur tambahan.", Toast.LENGTH_SHORT).show() },
+            item("Kunci\nOrientasi", "⟳") { Toast.makeText(this, "Kunci orientasi: atur dari panel cepat Android.", Toast.LENGTH_SHORT).show() },
+            item("Tampilkan\nKoordinat", "◎") { Toast.makeText(this, "Koordinat sentuhan memerlukan izin/fitur tambahan.", Toast.LENGTH_SHORT).show() },
             Triple("Tampilan\nSentuhan", "◌") { Toast.makeText(this, "Indikator sentuhan mengikuti pengaturan Android.", Toast.LENGTH_SHORT).show() },
-            Triple("Pembersih\nRAM", "♜") { System.gc(); Toast.makeText(this, "Permintaan pembersihan memori dikirim ke Android.", Toast.LENGTH_SHORT).show() },
-            Triple("Kembali ke\nAplikasi", "↶") {
+            item("Pembersih\nRAM", "♜") { System.gc(); Toast.makeText(this, "Permintaan pembersihan memori dikirim ke Android.", Toast.LENGTH_SHORT).show() },
+            item("Kembali ke\nAplikasi", "↶") {
                 expanded = false; root.visibility = View.GONE
                 packageManager.getLaunchIntentForPackage(packageName)?.let {
                     it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(it)
                 }
             },
-            Triple("Matikan\nAplikasi", "⏻") { stopSelf() }
+            item("Matikan\nAplikasi", "⏻") { stopSelf() }
         ))
         root.addView(body)
         pingValueView = TextView(this).apply {
