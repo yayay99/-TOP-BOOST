@@ -1228,30 +1228,14 @@ class FloatingPanelService : Service() {
             setOnCheckedChangeListener { _, checked ->
                 globalMode = checked
                 if (checked) {
-                    // Global mode mirrors the current ALL profile into LEFT and RIGHT.
-                    val all = stagedValues["all"] ?: (valueX to valueY)
-                    stagedValues["left"] = all
-                    stagedValues["right"] = all
-                    if (selectedSide != "all") {
-                        selectedSide = "all"
-                        valueX = all.first
-                        valueY = all.second
-                        tabButtons["all"]?.let { button ->
-                            button.background = GradientDrawable().apply {
-                                setColor(Color.rgb(91, 48, 139))
-                                cornerRadius = dpMacro(8).toFloat()
-                                setStroke(dpMacro(1), Color.rgb(115, 76, 155))
-                            }
-                        }
-                        tabButtons.filterKeys { it != "all" }.values.forEach { button ->
-                            button.background = GradientDrawable().apply {
-                                setColor(Color.rgb(43, 35, 55))
-                                cornerRadius = dpMacro(8).toFloat()
-                                setStroke(dpMacro(1), Color.rgb(115, 76, 155))
-                            }
-                        }
-                        refreshControls?.invoke()
-                    }
+                    // Global mode starts from the currently selected profile
+                    // and keeps all three saved zones synchronized.
+                    val current = stagedValues[selectedSide] ?: (valueX to valueY)
+                    valueX = current.first
+                    valueY = current.second
+                    stagedValues["all"] = current
+                    stagedValues["left"] = current
+                    stagedValues["right"] = current
                 }
             }
         }
