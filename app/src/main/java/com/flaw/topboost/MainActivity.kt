@@ -354,74 +354,110 @@ private fun IosTabBar(selected: String, onSelect: (String) -> Unit, modifier: Mo
 @Composable
 private fun SensitivityScreen() {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val manufacturer = remember { Build.MANUFACTURER.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() } }
-    val model = remember { Build.MODEL }
-    var cameraFree by remember { mutableFloatStateOf(115f) }
-    var redDot by remember { mutableFloatStateOf(171f) }
-    var scope2x by remember { mutableFloatStateOf(158f) }
-    var scope4x by remember { mutableFloatStateOf(138f) }
-    var sniper by remember { mutableFloatStateOf(42f) }
-    var freeLook by remember { mutableFloatStateOf(178f) }
+    val prefs = remember { context.getSharedPreferences("sensitivity_xy", 0) }
+    var selectedSide by remember { mutableStateOf("all") }
+    var globalMode by remember { mutableStateOf(prefs.getBoolean("global_mode", false)) }
+    var x by remember { mutableFloatStateOf(prefs.getFloat("all_x", 1.0f).coerceIn(1.0f, 5.0f)) }
+    var y by remember { mutableFloatStateOf(prefs.getFloat("all_y", 1.0f).coerceIn(1.0f, 5.0f)) }
+    val staged = remember {
+        mutableStateMapOf(
+            "all" to (prefs.getFloat("all_x", 1.0f).coerceIn(1.0f, 5.0f) to prefs.getFloat("all_y", 1.0f).coerceIn(1.0f, 5.0f)),
+            "left" to (prefs.getFloat("left_x", 1.0f).coerceIn(1.0f, 5.0f) to prefs.getFloat("left_y", 1.0f).coerceIn(1.0f, 5.0f)),
+            "right" to (prefs.getFloat("right_x", 1.0f).coerceIn(1.0f, 5.0f) to prefs.getFloat("right_y", 1.0f).coerceIn(1.0f, 5.0f))
+        )
+    }
+
+    fun selectSide(side: String) {
+        staged[selectedSide] = x to y
+        selectedSide = side
+        val values = staged[side] ?: (1.0f to 1.0f)
+        x = values.first
+        y = values.second
+    }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(start = 20.dp, top = 26.dp, end = 20.dp, bottom = 112.dp)
     ) {
-        Text("SENSIVITAS", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
-        Text("Profil perangkat untuk Free Fire", color = Muted, fontSize = 12.sp)
-        Spacer(Modifier.height(18.dp))
-
-        if (BuildConfig.IS_OWNER) Surface(
-            color = Color(0xFF21172F),
-            shape = RoundedCornerShape(22.dp),
-            border = BorderStroke(1.dp, Purple.copy(alpha = 0.55f)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(Modifier.padding(18.dp)) {
+        Text("SENSITIVITY", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
+        Text("Pengaturan sumbu X dan Y", color = Muted, fontSize = 12.sp)
+        Spacer(Modifier.height(16.dp))
+        Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(color = Purple.copy(alpha = 0.18f), shape = RoundedCornerShape(12.dp)) {
-                        Icon(Icons.Default.Tune, null, tint = Purple, modifier = Modifier.padding(10.dp).size(22.dp))
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text("PERANGKAT TERDETEKSI", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Black)
-                        Text("$manufacturer • $model", color = Color(0xFFCBAAFF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    }
+                    Text("SENSITIVITY GLOBAL", color = Color.White, fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Switch(checked = globalMode, onCheckedChange = { globalMode = it })
                 }
                 Spacer(Modifier.height(12.dp))
-                Text(
-                    "Merek dan model dibaca otomatis dari Android. Nilai awal di bawah mengikuti contoh pengaturan Free Fire yang kamu kirim; sesuaikan lagi lewat pengujian saat bermain.",
-                    color = Color(0xFFD4C9E2), fontSize = 11.sp, lineHeight = 16.sp
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf("left" to "LEFT", "all" to "ALL", "right" to "RIGHT").forEach { (key, label) ->
+                        val active = selectedSide == key
+                        OutlinedButton(
+                            onClick = { selectSide(key) },
+                            modifier = Modifier.weight(1f),
+                            border = BorderStroke(1.dp, if (active) Purple else Color(0xFF51445F)),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = if (active) Color(0xFF382052) else Color.Transparent,
+                                contentColor = Color.White
+                            ),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                        ) {
+                            Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(18.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("SENSITIVITY X", color = Color.White, fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text("%.2f".format(x), color = Color(0xFFCBAAFF), fontWeight = FontWeight.Bold)
+                }
+                Slider(
+                    value = x, onValueChange = { x = it; staged[selectedSide] = x to y },
+                    valueRange = 1f..5f, steps = 79,
+                    colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Purple,
+                        inactiveTrackColor = Color(0xFF40364D))
                 )
-            }
-        }
-
-        Spacer(Modifier.height(20.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("REKOMENDASI SENSITIVITAS", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.weight(1f))
-            Text("0 – 200", color = Purple, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-        }
-        Spacer(Modifier.height(10.dp))
-
-        SensitivitySlider("Lihat Sekeliling", "Rotasi kamera dan melihat area sekitar", freeLook) { freeLook = it }
-        SensitivitySlider("Red Dot Sight", "Bidikan tanpa pembesaran scope", redDot) { redDot = it }
-        SensitivitySlider("2x Scope", "Bidikan pembesaran 2x", scope2x) { scope2x = it }
-        SensitivitySlider("4x Scope", "Bidikan pembesaran 4x", scope4x) { scope4x = it }
-        SensitivitySlider("Sniper Scope", "Bidikan jarak jauh", sniper) { sniper = it }
-        SensitivitySlider("Tombol Kamera Bebas", "Kecepatan kamera bebas", cameraFree) { cameraFree = it }
-
-        Spacer(Modifier.height(4.dp))
-        Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(15.dp), verticalAlignment = Alignment.Top) {
-                Icon(Icons.Default.Info, null, tint = Purple, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("SENSITIVITY Y", color = Color.White, fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text("%.2f".format(y), color = Color(0xFFCBAAFF), fontWeight = FontWeight.Bold)
+                }
+                Slider(
+                    value = y, onValueChange = { y = it; staged[selectedSide] = x to y },
+                    valueRange = 1f..5f, steps = 79,
+                    colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Purple,
+                        inactiveTrackColor = Color(0xFF40364D))
+                )
                 Text(
-                    "Nilai merupakan titik awal dari contoh yang kamu berikan, bukan hasil kalibrasi otomatis khusus model HP. Salin secara manual ke Free Fire; TOP BOOST tidak mengubah pengaturan internal game.",
+                    "Mengubah X dan Y dapat membentuk kurva sentuhan atau menggeser titik sentuh dari koordinatnya.",
                     color = Muted, fontSize = 11.sp, lineHeight = 16.sp
                 )
+                Spacer(Modifier.height(14.dp))
+                Button(
+                    onClick = {
+                        staged[selectedSide] = x to y
+                        val edit = prefs.edit().putBoolean("global_mode", globalMode)
+                        staged.forEach { (side, values) ->
+                            edit.putFloat("${side}_x", values.first).putFloat("${side}_y", values.second)
+                        }
+                        edit.apply()
+                        Toast.makeText(context, "Profil Sensitivity X/Y tersimpan.", Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Purple)
+                ) {
+                    Text("SIMPAN", color = Color.White, fontWeight = FontWeight.Bold)
+                }
             }
         }
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "Catatan: nilai ini tersimpan sebagai profil TOP BOOST. Penerapan langsung ke input game membutuhkan layanan sistem pendukung yang belum tersedia.",
+            color = Muted, fontSize = 11.sp, lineHeight = 16.sp
+        )
     }
 }
 
